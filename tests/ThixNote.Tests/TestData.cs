@@ -19,6 +19,7 @@ internal sealed class TestData : IDisposable
         AppPaths.UseDirectoryForTests(Folder);
         SettingsStore.Reset();
         AccessPolicy.UsePolicyReaderForTests(_ => false);
+        AutostartService.UseInMemoryEntry(false); // never the Run key or a LaunchAgent of the user
         UpdateService.SetStateForTests(null);
         UseNoCloud();
         CloudHandoff.Folder = Path.Combine(Folder, "handoff"); // never the sign-in a real ThixLauncher left
@@ -47,6 +48,7 @@ internal sealed class TestData : IDisposable
         CloudHandoff.Folder = CloudHandoff.DefaultFolder();
         NoteLibrary.UseTrashForTests(null);
         UpdateService.SetStateForTests(null);
+        AutostartService.UseInMemoryEntry(null);
         AccessPolicy.UsePolicyReaderForTests(null);
         SettingsStore.Reset();
         AppPaths.UseDirectoryForTests(null);

@@ -121,6 +121,8 @@ public sealed class ServiceTests
             Assert.True(InstallService.HasDesktopShortcut);
             Assert.Equal([".md", ".txts"], InstallService.AssociatedFileTypes());
             Assert.False(SettingsService.Get().InstallUpdatesAutomatically);
+            Assert.False(AutostartService.IsEnabled(), "not given: the default of installer.json");
+            Assert.False(SettingsService.Get().MinimizeToTray, "not given: the default of installer.json");
             Assert.Contains(log, line => line.Contains("Installation abgeschlossen", StringComparison.Ordinal));
 
             // Every type ThixNote opens is under "Öffnen mit", also .txt that does not open with it.
@@ -134,7 +136,11 @@ public sealed class ServiceTests
             Assert.True(InstallService.HasDesktopShortcut);
             Assert.Equal([".md", ".txts"], InstallService.AssociatedFileTypes());
             Assert.False(SettingsService.Get().InstallUpdatesAutomatically);
-            InstallService.Install(source, new InstallChoices(DesktopShortcut: false, FileTypes: [".txt"]), log.Add);
+            InstallService.Install(source, new InstallChoices(DesktopShortcut: false, Autostart: true, FileTypes: [".txt"], MinimizeToTray: true), log.Add);
+            Assert.True(AutostartService.IsEnabled());
+            Assert.True(SettingsService.Get().MinimizeToTray);
+            Assert.Equal((true, true), (InstallerOptions.Current().Autostart, InstallerOptions.Current().MinimizeToTray));
+            Assert.Contains("Läuft nach dem Schließen im Tray weiter", log);
             Assert.False(InstallService.HasDesktopShortcut);
             Assert.Equal([".txt"], InstallService.AssociatedFileTypes());
             Assert.Null(FileAssociations.HandlerOf(".md"));
@@ -146,6 +152,7 @@ public sealed class ServiceTests
             InstallService.Uninstall(deleteUserData: true, log.Add);
             Assert.False(InstallService.IsInstalled);
             Assert.False(File.Exists(InstallService.StartMenuShortcut));
+            Assert.False(AutostartService.IsEnabled());
             Assert.Empty(InstallService.AssociatedFileTypes());
             Assert.DoesNotContain(OpenWithProgIds(program, ".md"), name => name.StartsWith("ThixNote", StringComparison.Ordinal));
             Assert.Null(RegistryValue(program, @"Applications\ThixNote.exe\shell\open\command"));
@@ -213,12 +220,15 @@ public sealed class ServiceTests
     [Fact]
     public void The_command_line_carries_the_install_options_and_refuses_what_it_does_not_know()
     {
-        var request = InstallerOptions.Parse(["--quiet", "--desktop-shortcut=yes", "--automatic-updates=no", "--file-types=md,.TXTS", "--start"]);
+        var request = InstallerOptions.Parse(["--quiet", "--desktop-shortcut=yes", "--autostart=ja", "--automatic-updates=no", "--minimize-to-tray=yes", "--file-types=md,.TXTS", "--start"]);
         Assert.Equal(SetupAction.Install, request.Action);
         Assert.True(request.Start);
-        Assert.Equal((true, false), (request.Choices.DesktopShortcut, request.Choices.AutomaticUpdates));
+        Assert.Equal((true, true, false, true), (request.Choices.DesktopShortcut, request.Choices.Autostart, request.Choices.AutomaticUpdates, request.Choices.MinimizeToTray));
         Assert.Equal([".md", ".txts"], request.Choices.FileTypes);
-        Assert.Equal(["--desktop-shortcut=yes", "--automatic-updates=no", "--file-types=.md,.txts"], InstallerOptions.ToArguments(request.Choices));
+        Assert.Equal(["--desktop-shortcut=yes", "--autostart=yes", "--automatic-updates=no", "--minimize-to-tray=yes", "--file-types=.md,.txts"], InstallerOptions.ToArguments(request.Choices));
+        Assert.False(InstallerOptions.Parse(["--configure", "--minimize-to-tray=no"]).Choices.MinimizeToTray);
+        Assert.Equal(["--minimize-to-tray=no"], InstallerOptions.ToArguments(new InstallChoices(MinimizeToTray: false)));
+        Assert.Equal(SetupAction.None, InstallerOptions.Parse([AutostartService.StartupArgument]).Action); // the start at sign-in
         Assert.Equal([".md", ".txts"], InstallerOptions.Parse(["--update", "--file-types=default"]).Choices.FileTypes);
         Assert.Empty(InstallerOptions.Parse(["--configure", "--file-types=none"]).Choices.FileTypes!);
         Assert.Equal(new InstallChoices(), InstallerOptions.Parse(["--update", "--restart"]).Choices);
@@ -226,7 +236,7 @@ public sealed class ServiceTests
 
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--desktop-shortcut=vielleicht"]));
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--file-types=.docx"]));
-        Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--autostart=yes"])); // ThixNote has no autostart
+        Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--minimize-to-tray=vielleicht"]));
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--color=blue"]));
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--desktop-shortcut=yes"]));
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--uninstall", "--file-types=none"]));
@@ -238,11 +248,15 @@ public sealed class ServiceTests
         var config = InstallerOptions.Config;
         Assert.NotNull(config.DesktopShortcut);
         Assert.NotNull(config.AutomaticUpdates);
-        Assert.Null(config.Autostart);
+        Assert.NotNull(config.Autostart);
+        Assert.NotNull(config.MinimizeToTray);
         Assert.Equal([".md", ".txt", ".txts"], config.FileTypes.Select(type => type.Extension));
         Assert.All(config.FileTypes, type => Assert.True(NoteLibrary.IsSupportedFile("x" + type.Extension)));
         Assert.Equal([".md", ".txts"], InstallerOptions.Defaults.FileTypes);
         Assert.Equal((false, true), (InstallerOptions.Defaults.DesktopShortcut, InstallerOptions.Defaults.AutomaticUpdates));
+        // an ordinary program: no start at sign-in, closing ends it – both only when the user asks for them
+        Assert.Equal((false, false), (InstallerOptions.Defaults.Autostart, InstallerOptions.Defaults.MinimizeToTray));
+        Assert.False(new ThixNote.Core.Models.AppSettings().MinimizeToTray);
 
         // What CI publishes as "installer" is this file; the Info.plist of the bundle names every extension.
         var workflow = File.ReadAllText(Path.Combine(Repository.Root, ".github", "workflows", "desktop.yml"));

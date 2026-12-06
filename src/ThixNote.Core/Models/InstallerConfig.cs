@@ -3,19 +3,24 @@ namespace ThixNote.Core.Models;
 /// <summary>
 /// What the setup of this app offers (SETUP-08 of MatDesign): <c>installer.json</c> of ThixNote.Core, embedded in the program
 /// and published as the block <c>"installer"</c> of the update manifest – so ThixLauncher and ThixInstall ask the same
-/// questions as the setup assistant and pass the answers to the quiet install. An option that is null is not offered
-/// (ThixNote has no tray and offers no autostart).
+/// questions as the setup assistant and pass the answers to the quiet install. An option that is null is not offered.
 /// </summary>
 public sealed record InstallerConfig
 {
     /// <summary>A shortcut on the desktop (Windows; the Start menu entry is always made).</summary>
     public InstallerSwitch? DesktopShortcut { get; init; }
 
-    /// <summary>Start at sign-in (not offered by ThixNote).</summary>
+    /// <summary>Start at sign-in (Windows: the Run key, macOS: a LaunchAgent; ThixNote: off by default).</summary>
     public InstallerSwitch? Autostart { get; init; }
 
     /// <summary>Install updates without asking (ThixNote: when it closes).</summary>
     public InstallerSwitch? AutomaticUpdates { get; init; }
+
+    /// <summary>
+    /// "Anwendung ins Tray minimieren": on, the icon in the tray (macOS: the menu bar) and closing the window only hides it (macOS: in the
+    /// Dock only while a window is open); off, no tray icon and closing the window ends the app.
+    /// </summary>
+    public InstallerSwitch? MinimizeToTray { get; init; }
 
     /// <summary>The file types the app can open; each one may be associated with it.</summary>
     public IReadOnlyList<InstallerFileType> FileTypes { get; init; } = [];
@@ -41,14 +46,16 @@ public sealed record InstallerFileType
 /// The choices of one install: a value per option, null = not given (a first install takes the default of the
 /// <see cref="InstallerConfig"/>, an installed app keeps what it has). <see cref="FileTypes"/> lists the extensions to associate.
 /// </summary>
-public sealed record InstallChoices(bool? DesktopShortcut = null, bool? Autostart = null, bool? AutomaticUpdates = null, IReadOnlyList<string>? FileTypes = null)
+public sealed record InstallChoices(bool? DesktopShortcut = null, bool? Autostart = null, bool? AutomaticUpdates = null, IReadOnlyList<string>? FileTypes = null,
+    bool? MinimizeToTray = null)
 {
     /// <summary>These choices where given, <paramref name="fallback"/> where not.</summary>
     public InstallChoices Over(InstallChoices fallback) => new(
         DesktopShortcut ?? fallback.DesktopShortcut,
         Autostart ?? fallback.Autostart,
         AutomaticUpdates ?? fallback.AutomaticUpdates,
-        FileTypes ?? fallback.FileTypes);
+        FileTypes ?? fallback.FileTypes,
+        MinimizeToTray ?? fallback.MinimizeToTray);
 }
 
 /// <summary>What the command line of the program asks for (SETUP-05).</summary>

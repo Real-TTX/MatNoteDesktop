@@ -8,8 +8,9 @@ namespace ThixNote;
 internal static class Program
 {
     /// <summary>
-    /// One program for everything (App decides): the application and - on Windows - its setup. ThixNote has no tray: closing
-    /// the main window ends it (App.ExitApplication saves the notes first).
+    /// One program for everything (App decides): the application and - on Windows - its setup. Closing the main window ends
+    /// ThixNote (App.ExitApplication saves the notes first) – unless "Anwendung ins Tray minimieren" is on (TrayBehavior): then it
+    /// only hides, and "Beenden" in the tray ends it.
     /// </summary>
     [STAThread]
     public static int Main(string[] args)
@@ -38,8 +39,14 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
-            // macOS: the menu of the program has its own items in German (ausblenden, beenden …)
-            .UseMatAppMenu()
+            // "Anwendung ins Tray minimieren" on: it starts in the menu bar only, the Dock shows it while its window is open (TrayBehavior);
+            // off (the default): an ordinary app in the Dock. These options also give the program's menu its own items in German (ausblenden,
+            // beenden …) instead of UseMatAppMenu, whose own MacOSPlatformOptions would undo ShowInDock (the last With of a type wins)
+            .With(new MacOSPlatformOptions
+            {
+                ShowInDock = !Core.Business.SettingsService.Get().MinimizeToTray,
+                DisableDefaultApplicationMenuItems = true,
+            })
             .With(new Win32PlatformOptions { OverlayPopups = true })
             .LogToTrace();
 }

@@ -72,9 +72,9 @@ internal static class SelfTest
         await Check("install options (installer.json, arguments)", () =>
         {
             var config = InstallerOptions.Config;
-            Ensure(config is { DesktopShortcut: not null, AutomaticUpdates: not null, Autostart: null } && config.FileTypes.Count == 3, "installer.json not read");
-            var request = InstallerOptions.Parse([InstallerOptions.QuietArgument, "--desktop-shortcut=yes", "--file-types=md,txts"]);
-            Ensure(request is { Action: SetupAction.Install, Choices.DesktopShortcut: true } && request.Choices.FileTypes is [".md", ".txts"], "arguments not read");
+            Ensure(config is { DesktopShortcut: not null, AutomaticUpdates: not null, Autostart: not null, MinimizeToTray: not null } && config.FileTypes.Count == 3, "installer.json not read");
+            var request = InstallerOptions.Parse([InstallerOptions.QuietArgument, "--desktop-shortcut=yes", "--minimize-to-tray=yes", "--file-types=md,txts"]);
+            Ensure(request is { Action: SetupAction.Install, Choices.DesktopShortcut: true, Choices.MinimizeToTray: true } && request.Choices.FileTypes is [".md", ".txts"], "arguments not read");
             return Task.FromResult(string.Join(", ", config.FileTypes.Select(type => type.Extension)));
         });
 

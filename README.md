@@ -18,7 +18,7 @@ Eine bewusst einfache Notiz-App für Windows und macOS (C#, Avalonia mit MatDesk
 
 | Einstellungen | Setup (Windows) |
 |---|---|
-| ![Einstellungen mit Erscheinungsbild, Notizordner, Kompaktansicht, Zeilenumbruch und Textgröße](docs/images/main-settings-light.png) | ![Optionen des Setups](docs/images/setup-options-light.png) |
+| ![Einstellungen mit Autostart, „Anwendung ins Tray minimieren“, Erscheinungsbild, Notizordner, Kompaktansicht, Zeilenumbruch und Textgröße](docs/images/main-settings-light.png) | ![Optionen des Setups](docs/images/setup-options-light.png) |
 
 | Mit MatCloud verbinden | Verbunden |
 |---|---|
@@ -47,7 +47,9 @@ was angeboten wird, steht in `src/ThixNote.Core/installer.json` und im Update-Ma
 | Option | Standard |
 |---|---|
 | `--desktop-shortcut=yes\|no` | `no` (ein Startmenü-Eintrag entsteht immer; nur Windows) |
+| `--autostart=yes\|no` | `no` (startet mit der Anmeldung – mit „Anwendung ins Tray minimieren“ ohne Fenster) |
 | `--automatic-updates=yes\|no` | `yes` (installiert wird beim Schließen von ThixNote) |
+| `--minimize-to-tray=yes\|no` | `no` („Anwendung ins Tray minimieren“, siehe unten) |
 | `--file-types=.md,.txt,.txts\|none\|default` | `.md` und `.txts` öffnen mit ThixNote, `.txt` nicht |
 
 Für alle drei Dateitypen steht ThixNote unter „Öffnen mit“; die gewählten öffnet ein Doppelklick in ThixNote (Windows pro
@@ -56,11 +58,18 @@ hast, lässt Windows bestehen. Nicht angegebene Optionen: bei der Erstinstallati
 es ist. Eine unbekannte Option, ein falscher Wert oder ein Dateityp, den ThixNote nicht öffnet, bricht mit Exit-Code 2 ab, ohne
 etwas zu installieren. Eine Datei als Argument (`ThixNote.exe Notiz.md`) öffnet sie als Tab, auch im schon laufenden ThixNote.
 
+**Anwendung ins Tray minimieren** (Einstellungen › Allgemein, Standard: aus): Aus ist ThixNote ein gewöhnliches Programm –
+kein Symbol im Infobereich, das Fenster zu schließen beendet ThixNote (die Notizen sind gespeichert). An liegt ThixNote im
+Infobereich der Taskleiste bzw. in der Menüleiste („ThixNote öffnen“, „Einstellungen …“, „Beenden“), Schließen blendet das
+Fenster nur aus, der Autostart startet ohne Fenster, und auf dem Mac steht ThixNote nur im Dock, solange sein Fenster offen ist.
+Tray-Standard (entschieden 13.12.2026): Tray aus, Autostart bleibt Installationsoption mit Standard aus; fehlt der Wert in
+settings.json, gilt der Standard (keine Migration). Das Verhalten auf dem Mac ist ungetestet.
+
 ### Updates
 
 Jeder Kanal hat ein mitlaufendes Release: `release-channel` (Branch `main`) und `nightly-channel` (Branch `dev`). Darin liegt `thixnote-update.json` mit Version, Build-Nummer und SHA-256 jedes Pakets. ThixNote prüft kurz nach dem Start und danach alle 6 Stunden, lädt eine neue Version im Hintergrund und prüft die Prüfsumme.
 
-**Installiert wird beim Schließen von ThixNote**, nie mitten beim Schreiben. Wer nicht warten will, nimmt „Jetzt installieren und neu starten“ unter Einstellungen › Updates; ThixNote öffnet danach wieder mit allen Tabs. Lokale Builds aktualisieren sich nie selbst.
+**Installiert wird beim Schließen von ThixNote**, nie mitten beim Schreiben (mit „Anwendung ins Tray minimieren“ beim „Beenden“ im Tray-Menü). Wer nicht warten will, nimmt „Jetzt installieren und neu starten“ unter Einstellungen › Updates; ThixNote öffnet danach wieder mit allen Tabs. Lokale Builds aktualisieren sich nie selbst.
 
 Administratoren können per Richtlinie eingreifen: Windows `HKLM\SOFTWARE\Policies\ThixNote` (DWORD 1), macOS Konfigurationsprofil `info.schmoldt.thixnote`:
 
