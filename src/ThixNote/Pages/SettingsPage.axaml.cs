@@ -39,6 +39,19 @@ public partial class SettingsPage : UserControl
     {
         _notes = notes;
         InitializeComponent();
+        AutostartSwitch.IsCheckedChanged += (_, _) => Apply(() =>
+        {
+            if (AutostartSwitch.IsChecked == true)
+            {
+                AutostartService.Enable(App.ExecutablePath);
+            }
+            else
+            {
+                AutostartService.Disable();
+            }
+        });
+        TrayRow.Description = TrayBehavior.Description;
+        TraySwitch.IsCheckedChanged += (_, _) => Apply(() => SettingsService.Update(settings => settings with { MinimizeToTray = TraySwitch.IsChecked == true }));
         ThemeChoice.SelectionChanged += (_, _) => Apply(() => SettingsService.Update(settings => settings with { Theme = (ThemeChoice)Math.Max(0, ThemeChoice.SelectedIndex) }));
         WordWrapSwitch.IsCheckedChanged += (_, _) => Apply(() => _notes.WordWrap = WordWrapSwitch.IsChecked == true);
         CompactModeSwitch.IsCheckedChanged += (_, _) => Apply(() => _notes.IsCompactMode = CompactModeSwitch.IsChecked == true);
@@ -91,6 +104,10 @@ public partial class SettingsPage : UserControl
             var settings = SettingsService.Get();
             var locked = AccessPolicy.IsConfigurationLocked;
             PolicyNote.IsVisible = locked || AccessPolicy.IsCloudDisabled || AccessPolicy.AreUpdatesDisabled;
+            AutostartSwitch.IsChecked = AutostartService.IsEnabled();
+            AutostartSwitch.IsEnabled = AutostartService.IsSupported && !locked;
+            TraySwitch.IsChecked = settings.MinimizeToTray;
+            TraySwitch.IsEnabled = !locked;
             ThemeChoice.SelectedIndex = (int)settings.Theme;
             WordWrapSwitch.IsChecked = _notes.WordWrap;
             CompactModeSwitch.IsChecked = _notes.IsCompactMode;

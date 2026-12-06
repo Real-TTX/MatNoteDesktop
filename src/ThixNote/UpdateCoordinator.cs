@@ -92,6 +92,6 @@ internal static class UpdateCoordinator
         }
 
         _notifiedBuild = manifest.BuildNumber;
-        MatNotification.Show("Update verfügbar", text, onClick: () => App.Instance.MainWindow?.ShowSettings(Pages.SettingsPage.UpdatesTab));
+        MatNotification.Show("Update verfügbar", text, onClick: () => App.Instance.ShowSettings(Pages.SettingsPage.UpdatesTab));
     }
 }

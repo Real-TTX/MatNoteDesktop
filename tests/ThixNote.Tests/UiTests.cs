@@ -364,6 +364,91 @@ public sealed class UiTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void Anwendung_ins_Tray_minimieren_turned_on_hides_ThixNote_into_the_tray_and_turned_off_again_closing_ends_it()
+    {
+        using var data = new TestData(withSampleNotes: true);
+        var icon = new Avalonia.Controls.TrayIcon();
+        Avalonia.Controls.TrayIcon.SetIcons(Application.Current!, [icon]);
+        var window = Open(data, SampleNotes.Plan);
+        var closed = 0;
+        window.Closed += (_, _) => closed++;
+        try
+        {
+            // off by default (an ordinary program): no icon, closing ends ThixNote
+            Assert.False(SettingsService.Get().MinimizeToTray);
+            TrayBehavior.ApplyTrayIcon();
+            Assert.False(icon.IsVisible);
+            window.ShowSettings();
+            Settle(window);
+            var page = (Pages.SettingsPage)window.PageHost.Content!;
+            Assert.False(page.TraySwitch.IsChecked);
+            Assert.Equal(TrayBehavior.Title, page.TrayRow.Title);
+            Assert.Contains("Schließen beendet ThixNote", page.TrayRow.Description);
+
+            // turned on in Einstellungen › Allgemein: the icon is there, the X only hides
+            page.TraySwitch.IsChecked = true;
+            Settle(window);
+            Assert.True(SettingsService.Get().MinimizeToTray);
+            TrayBehavior.ApplyTrayIcon();
+            Assert.True(icon.IsVisible);
+            window.Close();
+            Settle(window);
+            Assert.False(window.IsVisible);
+            Assert.Equal(0, closed);
+
+            // off again: no icon, the X closes the window and with it ThixNote (App ends it when the window closed)
+            window.Show();
+            Settle(window);
+            page.TraySwitch.IsChecked = false;
+            Settle(window);
+            Assert.False(SettingsService.Get().MinimizeToTray);
+            TrayBehavior.ApplyTrayIcon();
+            Assert.False(icon.IsVisible);
+            window.Close();
+            Settle(window);
+            Assert.Equal(1, closed);
+        }
+        finally
+        {
+            Avalonia.Controls.TrayIcon.SetIcons(Application.Current!, []);
+            icon.Dispose();
+            if (closed == 0)
+            {
+                window.IsExiting = true;
+                window.Close();
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_tray_menu_opens_ThixNote_its_settings_and_ends_it()
+    {
+        var (opened, settings, quit) = (0, 0, 0);
+        var tray = new Tray.TrayIcon(Application.Current!, () => opened++, () => settings++, () => quit++);
+        try
+        {
+            var entries = tray.Menu.Build();
+            Assert.Equal("ThixNote öffnen", Assert.Single(entries, entry => entry.IsDefault).Text);
+            Assert.Equal(["ThixNote öffnen", "Einstellungen …", "Beenden"], entries.Where(entry => entry.Run is not null).Select(entry => entry.Text));
+            foreach (var entry in entries.Where(entry => entry.Run is not null))
+            {
+                entry.Run!();
+            }
+
+            Assert.Equal((1, 1, 1), (opened, settings, quit));
+
+            // macOS: a template image of its own (the menu bar colours it), drawn from the sprite
+            using var mark = Tray.TrayIcon.Mark(template: true);
+            Assert.Equal(new PixelSize(MatTrayIcons.Size, MatTrayIcons.Size), mark.PixelSize);
+        }
+        finally
+        {
+            tray.Dispose();
+            Avalonia.Controls.TrayIcon.SetIcons(Application.Current!, []);
+        }
+    }
+
     [Fact]
     public void The_setup_asks_what_installer_json_offers()
     {
@@ -373,11 +458,14 @@ public sealed class UiTests
         }
 
         var options = Setup.ThixNoteSetup.Options().ToList();
-        Assert.Equal(["type:.md", "type:.txt", "type:.txts", "shortcut", "updates"], options.Select(option => option.Key));
-        Assert.Equal([true, false, true, false, true], options.Select(option => option.IsOn));
+        Assert.Equal(["type:.md", "type:.txt", "type:.txts", "autostart", "tray", "shortcut", "updates"], options.Select(option => option.Key));
+        Assert.Equal([true, false, true, false, false, false, true], options.Select(option => option.IsOn));
+        var tray = Assert.Single(options, option => option.Key == "tray");
+        Assert.Equal((TrayBehavior.Title, TrayBehavior.Description), (tray.Title, tray.Description));
         var choices = Setup.ThixNoteSetup.Choices(options.ToDictionary(option => option.Key, option => option.IsOn));
         Assert.Equal([".md", ".txts"], choices.FileTypes);
-        Assert.Equal((false, true), (choices.DesktopShortcut, choices.AutomaticUpdates));
+        Assert.Equal((false, false, true, false), (choices.DesktopShortcut, choices.Autostart, choices.AutomaticUpdates, choices.MinimizeToTray));
+        Assert.True(Setup.ThixNoteSetup.Choices(new Dictionary<string, bool> { ["tray"] = true }).MinimizeToTray);
     }
 
     [Fact]

@@ -120,6 +120,16 @@ internal static class ThixNoteSetup
             first = false;
         }
 
+        if (config.Autostart is { } autostart)
+        {
+            yield return MatSetupOption.Autostart("ThixNote startet mit deiner Anmeldung – mit „Anwendung ins Tray minimieren“ ohne Fenster") with { IsOn = autostart.Default };
+        }
+
+        if (config.MinimizeToTray is { } tray)
+        {
+            yield return new MatSetupOption("tray", TrayBehavior.Title, TrayBehavior.Description, tray.Default);
+        }
+
         if (config.DesktopShortcut is { } shortcut)
         {
             yield return MatSetupOption.DesktopShortcut("Ein Startmenü-Eintrag wird immer angelegt") with { IsOn = shortcut.Default };
@@ -134,9 +144,10 @@ internal static class ThixNoteSetup
     /// <summary>The answers of the Options step as install choices.</summary>
     internal static InstallChoices Choices(IReadOnlyDictionary<string, bool> options) => new(
         options.TryGetValue("shortcut", out var shortcut) ? shortcut : null,
-        null,
+        options.TryGetValue("autostart", out var autostart) ? autostart : null,
         options.TryGetValue("updates", out var updates) ? updates : null,
-        InstallerOptions.Config.FileTypes.Where(type => options.GetValueOrDefault(FileTypeKey + type.Extension)).Select(type => type.Extension).ToList());
+        InstallerOptions.Config.FileTypes.Where(type => options.GetValueOrDefault(FileTypeKey + type.Extension)).Select(type => type.Extension).ToList(),
+        options.TryGetValue("tray", out var tray) ? tray : null);
 
     private const string FileTypeKey = "type:";
 

@@ -9,6 +9,7 @@ using MatDesktop;
 using ThixNote.Core.Business;
 using ThixNote.Core.Infrastructure;
 using ThixNote.Core.Models;
+using TrayIcon = ThixNote.Tray.TrayIcon;
 
 namespace ThixNote;
 
@@ -18,7 +19,9 @@ namespace ThixNote;
 ///  - The look is MatDesktop's theme with ThixNote's accent (DESK-02).
 ///  - One instance per user and data folder (MatSingleInstance, DESK-05): a second start (a double click on a note) hands
 ///    its files to the first one, which opens them as tabs.
-///  - No tray: closing the main window ends ThixNote. The notes are saved first, and a downloaded update is installed then.
+///  - "Anwendung ins Tray minimieren" (TrayBehavior, off by default): off, no tray icon and closing the main window ends ThixNote –
+///    the notes are saved first, and a downloaded update is installed then; on, the icon in the tray (macOS: the menu bar), closing
+///    the window only hides it, and a start at sign-in ("--autostart", "--tray") stays in the tray. "Beenden" there ends ThixNote.
 /// </summary>
 public partial class App : Application
 {
@@ -31,9 +34,14 @@ public partial class App : Application
     /// <summary>The accent as text and symbols on a light surface (4.5:1 and more on white), nearer the gold of the icon than the derived one.</summary>
     public const string AccentText = "#9E6C0E";
 
+    /// <summary>A start in the background: ThixNote waits in the tray (with "Anwendung ins Tray minimieren" on).</summary>
+    public const string TrayArgument = "--tray";
+
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private MatSingleInstance? _instance;
     private MainWindow? _mainWindow;
+    private TrayIcon? _trayIcon;
+    private bool _mainWindowClosed;
     private bool _isExiting;
 
     /// <summary>The program file; shortcuts and file types point to it.</summary>
@@ -91,7 +99,7 @@ public partial class App : Application
             return;
         }
 
-        Start(files);
+        Start(args, files);
     }
 
     /// <summary>
@@ -100,7 +108,7 @@ public partial class App : Application
     /// </summary>
     private void EndProcess(int exitCode) => Dispatcher.UIThread.Post(() => _desktop?.Shutdown(exitCode));
 
-    private void Start(IReadOnlyList<string> files)
+    private void Start(string[] args, IReadOnlyList<string> files)
     {
         Dispatcher.UIThread.UnhandledException += OnUnhandledException;
         UiWatchdog.Start();
@@ -111,9 +119,25 @@ public partial class App : Application
         SettingsService.Changed += (_, settings) => Ui.Post(() => ApplyTheme(settings.Theme));
 
         _mainWindow = new MainWindow();
-        _mainWindow.Closed += (_, _) => ExitApplication();
-        _desktop!.MainWindow = _mainWindow;
-        _mainWindow.Show();
+        _mainWindow.Closed += (_, _) =>
+        {
+            _mainWindowClosed = true;
+            ExitApplication();
+        };
+        _trayIcon = new TrayIcon(this, () => ShowMainWindow([]), () => ShowSettings(Pages.SettingsPage.GeneralTab), ExitApplication);
+        // "Anwendung ins Tray minimieren": the icon only while it is on (Einstellungen › Allgemein changes it at once)
+        TrayBehavior.ApplyTrayIcon();
+        SettingsService.Changed += (_, _) => Ui.Post(TrayBehavior.ApplyTrayIcon);
+
+        // A start at sign-in stays in the tray; without the tray it would leave nothing to see: then the window shows.
+        var startHidden = (args.Contains(AutostartService.StartupArgument) || args.Contains(TrayArgument)) && files.Count == 0 && TrayBehavior.MinimizeToTray;
+        if (!startHidden)
+        {
+            _desktop!.MainWindow = _mainWindow;
+            TrayBehavior.ApplyDock(windowShown: true);
+            _mainWindow.Show();
+        }
+
         _mainWindow.Notes.ViewModel.OpenFiles(files);
 
         // Crashed or hung last time: say so, with the report.
@@ -148,17 +172,19 @@ public partial class App : Application
         {
             Ui.Post(() => MatNotification.Show("Mit der MatCloud verbunden",
                 $"ThixNote gleicht deine Notizen jetzt mit der MatCloud ab (Konto {account}, angemeldet von MatLauncher).",
-                onClick: () => App.Instance.MainWindow?.ShowSettings(Pages.SettingsPage.CloudTab)));
+                onClick: () => App.Instance.ShowSettings(Pages.SettingsPage.CloudTab)));
         }
     }
 
-    /// <summary>Brings the window to the front and opens the files as tabs (a second start, Finder).</summary>
+    /// <summary>Brings the window to the front and opens the files as tabs (a second start, Finder, the tray).</summary>
     public void ShowMainWindow(IReadOnlyList<string> files)
     {
         if (_mainWindow is null || _isExiting)
         {
             return;
         }
+
+        TrayBehavior.ApplyDock(windowShown: true);
 
         if (_mainWindow.WindowState == WindowState.Minimized)
         {
@@ -170,6 +196,13 @@ public partial class App : Application
         _mainWindow.Notes.ViewModel.OpenFiles(files);
     }
 
+    /// <summary>The window on the screen with a tab of Einstellungen (the tray, a notification).</summary>
+    public void ShowSettings(string tab)
+    {
+        ShowMainWindow([]);
+        _mainWindow?.ShowSettings(tab);
+    }
+
     /// <summary>The setting "Erscheinungsbild": Wie das System, Hell, Dunkel (DESK-02).</summary>
     public static void ApplyTheme(ThemeChoice theme) => MatTheme.SetAppearance(theme switch
     {
@@ -179,8 +212,9 @@ public partial class App : Application
     });
 
     /// <summary>
-    /// Ends ThixNote: the notes and the session are saved (the window does that while it closes), then a downloaded update
-    /// is installed when automatic updates are on – ThixNote is closed anyway, nobody is interrupted.
+    /// Ends ThixNote (closing the window without the tray, "Beenden" in the tray): the notes and the session are saved (the window
+    /// does that while it closes, also from the tray), then a downloaded update is installed when automatic updates are on – ThixNote
+    /// is closed anyway, nobody is interrupted.
     /// </summary>
     public void ExitApplication()
     {
@@ -192,7 +226,8 @@ public partial class App : Application
         _isExiting = true;
         UiWatchdog.Stop();
         SyncService.Stop();
-        if (_mainWindow is { IsVisible: true })
+        _trayIcon?.Dispose();
+        if (_mainWindow is not null && !_mainWindowClosed)
         {
             _mainWindow.IsExiting = true;
             _mainWindow.Close();
@@ -225,6 +260,7 @@ public partial class App : Application
         _isExiting = true;
         UiWatchdog.Stop();
         SyncService.Stop();
+        _trayIcon?.Dispose();
         if (_mainWindow is not null)
         {
             _mainWindow.IsExiting = true;

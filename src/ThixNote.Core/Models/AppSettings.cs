@@ -65,6 +65,13 @@ public sealed record AppSettings
     /// <summary>A new version is downloaded by itself and installed when ThixNote is closed.</summary>
     public bool InstallUpdatesAutomatically { get; init; } = true;
 
+    /// <summary>
+    /// "Anwendung ins Tray minimieren" (installer.json, Einstellungen › Allgemein): on, the icon in the tray (macOS: the menu bar, in the Dock
+    /// only while the window is open) and closing the window only hides it; off, no tray icon, closing the window ends ThixNote and a start
+    /// in the background shows the window. Off by default: ThixNote is an ordinary program that ends with its window.
+    /// </summary>
+    public bool MinimizeToTray { get; init; }
+
     /// <summary>The connection to MatCloud (only SyncService changes it).</summary>
     public CloudSettings Cloud { get; init; } = new();
 }

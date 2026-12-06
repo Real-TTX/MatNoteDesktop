@@ -158,6 +158,29 @@ public partial class MainWindow : MatWindow
     /// <summary>Set by App when ThixNote ends (update, setup): the window then closes without asking anything.</summary>
     public bool IsExiting { get; set; }
 
+    /// <summary>
+    /// The X, Alt+F4 and Cmd+W: with "Anwendung ins Tray minimieren" on the window only hides into the tray (the session is saved all the
+    /// same); off – the default – it closes and ThixNote ends (App.ExitApplication), as "Beenden" in the tray does. The end of the session
+    /// and the end of ThixNote close it for real.
+    /// </summary>
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (!IsExiting && TrayBehavior.MinimizeToTray && e.CloseReason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown))
+        {
+            e.Cancel = true;
+            HideToTray();
+        }
+
+        base.OnClosing(e);
+    }
+
+    /// <summary>Into the tray (macOS: out of the Dock as well); App.ShowMainWindow brings the window back.</summary>
+    public void HideToTray()
+    {
+        Hide();
+        TrayBehavior.ApplyDock(windowShown: false);
+    }
+
     public NotesPage Notes { get; }
 
     /// <summary>The window is a small editor like Notepad: the compact view, or narrower than 900 px.</summary>

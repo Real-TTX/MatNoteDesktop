@@ -146,6 +146,8 @@ public static class InstallService
         InstallerOptions.RemoveFileTypes();
         UnregisterFileTypes(FormerSecureNoteProgId, FormerNoteProgId, ExecutableName);
         log("Dateitypen abgemeldet");
+        AutostartService.RemoveEntry();
+        log("Autostart entfernt");
         Registry.CurrentUser.DeleteSubKeyTree(UninstallKeyPath, throwOnMissingSubKey: false);
         log("Eintrag unter „Installierte Apps“ entfernt");
 

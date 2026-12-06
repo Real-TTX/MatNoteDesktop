@@ -16,8 +16,9 @@ encryption magic `QNSEC1` stays for compatibility).
 
 Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop 0.5.1** (the desktop toolkit of MatDesign), CommunityToolkit.Mvvm,
 Markdig (export), Markdown.Avalonia (preview). The sister project **ThixClip** (`../ThixClip`) is the reference for structure,
-setup, update and tests; MatDesign (`../MatDesign`, docs/DESKTOP.md) holds the rules DESK and SETUP that ThixNote follows
-(no tray: TRAY does not apply, closing the window ends ThixNote).
+setup, update and tests; MatDesign (`../MatDesign`, docs/DESKTOP.md) holds the rules DESK, SETUP and TRAY that ThixNote follows
+("Anwendung ins Tray minimieren", off by default: no tray icon and closing the window ends ThixNote; on: MatDesktop's tray, closing
+only hides the window).
 
 ## Build / run / test
 
@@ -53,7 +54,7 @@ setup, update and tests; MatDesign (`../MatDesign`, docs/DESKTOP.md) holds the r
   `src/MatDesktop`): never edit it here. Change it in MatDesign and copy again with
   `node tools/matdesktop-copy.js <path>/ThixNote/src/ThixNote`; `UiTests.The_copy_of_MatDesktop_is_unchanged` holds the
   files to `matdesktop.version`. An icon the sprite lacks is added to MatDesign first.
-  The macOS menu of the program is MatDesktop's (`UseMatAppMenu()` in `Program.BuildAvaloniaApp`, `MatAppMenu.Install` in `App.Initialize`):
+  The macOS menu of the program is MatDesktop's (`MacOSPlatformOptions.DisableDefaultApplicationMenuItems` in `Program.BuildAvaloniaApp` – not `UseMatAppMenu()`, its options would undo `ShowInDock`, `MatAppMenu.Install` in `App.Initialize`):
   "Über ThixNote" opens the About page, "Einstellungen …" (⌘,) the settings page – both bring the main window to the front first.
 - **MatCloud contract** (`src/ThixNote.Core/MatCloud/`: routes, DTOs, limits, JSON options, `MatCloudClient`) is a COPY from
   MatCloud (`src/MatCloud.Contract`): never edit it here. Copy it again with
@@ -71,7 +72,7 @@ src/ThixNote.Domain     the domain package (MatDesign docs/DOMAIN-PACKAGES.md; t
                         ThixNoteDomainVersion in MatCloud. Tests: tests/ThixNote.Domain.Tests (THIXNOTE_WRITE_FIXTURES=1 writes the fixtures anew).
 src/ThixNote.Core       (no UI) models, business layer (static classes), infrastructure
   Models/               NoteFile, AppSettings (record: notes folder, tabs, favourites, window – WindowX / WindowY / WindowWidth / WindowHeight / WindowMode, MatDesktop's MatWindowPlacement –, compact view, theme, zoom, word
-                        wrap, updates, Cloud = CloudSettings: server, user, device, protected token – only SyncService writes it),
+                        wrap, updates, MinimizeToTray = "Anwendung ins Tray minimieren" (off by default), Cloud = CloudSettings: server, user, device, protected token – only SyncService writes it),
                         Exceptions (BusinessException with Field), ExportFormat
   Business/             NoteLibrary (files, folders, rename, trash), NoteContent (read/write/protect/unprotect; the encryption is ThixNote.Domain's),
                         EncryptionSession (keys of unlocked notes in memory), AccessGuard (permission checks), NoteExporter,
@@ -87,10 +88,13 @@ src/ThixNote.Core       (no UI) models, business layer (static classes), infrast
                         InstallService (Windows self-installing exe, QuickNote removal, replaces the file types of 1.1:
                         ThixNote.SecureNote / ThixNote.Note – an update keeps .txts with ThixNote),
                         InstallerOptions (SETUP-08 of MatDesign: installer.json – embedded, and as "installer" in the update
-                        manifest – says what the setup offers: desktop shortcut, automatic updates, the file types .md (on),
-                        .txt (off), .txts (on); no autostart (no tray); the command line --quiet / --update / --configure
-                        [--desktop-shortcut=yes|no --automatic-updates=yes|no --file-types=.a,.b|none|default] [--start],
-                        a wrong value or an option not offered = exit code 2, nothing installed; Current/Apply), UpdateService +
+                        manifest – says what the setup offers: desktop shortcut, autostart (off), automatic updates,
+                        "Anwendung ins Tray minimieren" (minimizeToTray, off), the file types .md (on), .txt (off), .txts (on);
+                        the command line --quiet / --update / --configure [--desktop-shortcut=yes|no --autostart=yes|no
+                        --automatic-updates=yes|no --minimize-to-tray=yes|no --file-types=.a,.b|none|default] [--start], a bare
+                        --autostart is the start at sign-in, a wrong value or an option not offered = exit code 2, nothing
+                        installed; Current/Apply), AutostartService (HKCU Run / LaunchAgent "--autostart"; UseInMemoryEntry for
+                        tests – TestData; an uninstall removes it), UpdateService +
                         MacAppBundle (OTA from the rolling releases; install on exit or "now"; BundleId)
   Infrastructure/       AppPaths (data folder, THIXNOTE_DATA_DIR), AppInfo (version, channel, build; Pin for snapshots), AppClock,
                         SettingsStore (settings.json), SyncIndex (sync-index.json: key <-> path, hash, UpdatedAt, a removal of
@@ -105,17 +109,29 @@ src/ThixNote            (Avalonia app)
   Program / App         start-up: ProblemReports, self test, snapshot, setup mode (InstallerOptions.Parse: --configure on both
                         systems; Windows --update [--restart], --quiet [--start], --uninstall), the notes named on the command
                         line (NoteFilesIn) open as tabs, single instance (CreateSingleInstance: a second start hands its notes
-                        to the running one – UiTests hold it), UpdateCoordinator;
-                        ExitApplication saves and starts a downloaded update; InstallUpdateNowAsync
+                        to the running one – UiTests hold it), UpdateCoordinator; the tray (Tray/TrayIcon, its icon only with
+                        "Anwendung ins Tray minimieren" on – TrayBehavior.ApplyTrayIcon, also after every change; "--autostart" /
+                        "--tray" start hidden only then; macOS ShowInDock = not the option);
+                        ExitApplication (the window closed without the tray, "Beenden" in the tray) saves – it closes a hidden
+                        window too – and starts a downloaded update; InstallUpdateNowAsync; ShowMainWindow / ShowSettings (tray,
+                        second start, Finder, a notification) put the window back – macOS: into the Dock first
+  TrayBehavior          "Anwendung ins Tray minimieren" (AppSettings.MinimizeToTray): Title / Description (the words of Einstellungen,
+                        the setup and MatLauncher), ApplyTrayIcon (the tray icon shown or hidden – the TrayIcon object stays),
+                        ApplyDock (macOS, only in the running app: NSApplication's activation policy – in the Dock only while the
+                        window is shown, always with the option off)
+  Tray/                 TrayIcon (MatDesktop's MatTray, TRAY-01: ThixNote öffnen, Einstellungen …, Beenden; Windows the logo,
+                        macOS a template image drawn from the sprite's "file-text")
   MainWindow            MatWindow, starts where it was (MatWindow.RestorePlacement: off the screens connected now centred in its default size, maximised or full screen again
                         on the screen where it was – else the primary one – with normal bounds that fit; PlacementChanged → SettingsService.Remember);
-                        MatTitleBar (logo + word mark, the TABS of NotesPage), MatNav (Alle Notizen,
+                        OnClosing: with "Anwendung ins Tray minimieren" on the X / Alt+F4 / Cmd+W only hide it (HideToTray, out of
+                        the Dock), off it closes and App ends ThixNote; MatTitleBar (logo + word mark, the TABS of NotesPage), MatNav (Alle Notizen,
                         Favoriten, the folders, Settings; foot: new folder, notes folder, the cloud state -> Einstellungen › Cloud;
                         version = About), page host; hands the sync's NotesChanged to NotesViewModel; ALL shortcuts
                         (OnPreviewKeyDown); ApplyLayout switches to the Notepad layout (compact view, or below 900 px)
   Pages/                NotesPage (search + list of MatCardRow cards; editor: format bar – it sheds groups when narrow –, text,
                         status bar; the Markdown helpers),
-                        TabStrip (shown in the title bar), SettingsPage (Allgemein | Cloud | Updates | Erweitert; Cloud: address,
+                        TabStrip (shown in the title bar), SettingsPage (Allgemein – first "Mit der Anmeldung starten" and
+                        "Anwendung ins Tray minimieren" – | Cloud | Updates | Erweitert; Cloud: address,
                         device name, "Im Browser anmelden" shows the code big and waits (Abbrechen), user name + password as the
                         second way, connected: account, state, last sync, "Jetzt synchronisieren", "Abmelden"),
                         AboutPage
@@ -124,7 +140,8 @@ src/ThixNote            (Avalonia app)
                         when it has unsaved changes), LibraryItemViewModel
   Dialogs/              ConfirmDialog, TextInputDialog (rename, new folder), PasswordDialog, ProblemReportDialog
   Setup/                ThixNoteSetup: MatSetupWindow for install (Welcome → Options → Progress → Finish), update and uninstall;
-                        the switches of Options come from installer.json (file types: key "type:.ext")
+                        the switches of Options come from installer.json (file types: key "type:.ext", then "autostart", "tray" –
+                        TrayBehavior's words –, "shortcut", "updates")
   Controls/             IconLabel, ActionBar, InfoBar, FormErrors (from ThixClip)
   Themes/               ThixNoteControls.axaml: tabs, the frameless editor, the bars – every value a MatDesktop resource
 tests/ThixNote.Tests    see above (FakeCloud = MatCloud in memory, SyncTests)
@@ -143,7 +160,8 @@ tests/ThixNote.Tests    see above (FakeCloud = MatCloud in memory, SyncTests)
   Icons are MatDesktop's (`<mat:MatIcon Icon="lock"/>`); B, I, S and "1." in the format bar are letters on purpose.
 - The version reads `Version x · channel` everywhere (MatVersion, SETUP-07). Icon-only buttons get `AutomationProperties.Name`
   and a tooltip naming the shortcut (`Ui.Shortcut`).
-- An editor never restarts under the user's hands: automatic updates install when ThixNote closes.
+- An editor never restarts under the user's hands: automatic updates install when ThixNote closes (with "Anwendung ins Tray
+  minimieren" on: when it ends through "Beenden", hiding into the tray is no end).
 - Never log note contents, titles (= file names and paths) or passwords, nor the device token of MatCloud; the sync logs keys only.
 - **Sync rules:** a note is never written, moved or deleted under an editor with unsaved changes (the change of the cloud waits in
   the sync index); deleting moves into the trash; when both sides changed, both versions stay (conflict copy). The business layer
