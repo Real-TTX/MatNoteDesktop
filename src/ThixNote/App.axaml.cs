@@ -165,13 +165,13 @@ public partial class App : Application
         _ = ConnectFromLauncherAsync();
     }
 
-    /// <summary>Installed by ThixLauncher: its sign-in at MatCloud goes along (in the background; a cloud that does not answer changes nothing).</summary>
+    /// <summary>Installed by MatLauncher: its sign-in at MatCloud goes along (in the background; a cloud that does not answer changes nothing).</summary>
     private static async Task ConnectFromLauncherAsync()
     {
         if (await Task.Run(() => SyncService.ConnectFromLauncherAsync()) is { } account)
         {
             Ui.Post(() => MatNotification.Show("Mit der MatCloud verbunden",
-                $"ThixNote gleicht deine Notizen jetzt mit der MatCloud ab (Konto {account}, angemeldet von ThixLauncher).",
+                $"ThixNote gleicht deine Notizen jetzt mit der MatCloud ab (Konto {account}, angemeldet von MatLauncher).",
                 onClick: () => App.Instance.ShowSettings(Pages.SettingsPage.CloudTab)));
         }
     }
@@ -275,11 +275,11 @@ public partial class App : Application
     /// The command line of SETUP-05 with the install options of SETUP-08 (InstallerOptions; a wrong value: exit code 2, nothing
     /// is installed). Windows: the published ThixNote.exe is its own setup (InstallService):
     ///  - "--uninstall" (from "Installierte Apps"): the uninstall assistant, or silently with "--quiet".
-    ///  - "--quiet [options]" (ThixLauncher, ThixInstall, an administrator): installs without a window; "--start" starts it.
-    ///  - "--update [options]" (the update, ThixLauncher): installs itself silently, keeping what is not given; with "--restart"
+    ///  - "--quiet [options]" (MatLauncher, ThixInstall, an administrator): installs without a window; "--start" starts it.
+    ///  - "--update [options]" (the update, MatLauncher): installs itself silently, keeping what is not given; with "--restart"
     ///    (or "--start") it starts ThixNote again.
     ///  - started anywhere else than the program folder (e.g. from Downloads): the setup assistant.
-    /// Both systems: "--configure [options]" applies the options to the installed ThixNote and ends (macOS: ThixLauncher calls
+    /// Both systems: "--configure [options]" applies the options to the installed ThixNote and ends (macOS: MatLauncher calls
     /// it after it copied the bundle). A development build (not single-file) runs as the application otherwise.
     /// </summary>
     private bool RunSetupIfRequested(string[] args)

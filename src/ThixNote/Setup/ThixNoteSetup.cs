@@ -107,7 +107,7 @@ internal static class ThixNoteSetup
 
     /// <summary>
     /// The switches of the Options step from the install options (installer.json, SETUP-08), each on as its default: the same
-    /// questions ThixLauncher asks before it installs quietly. File types: key "type:.md".
+    /// questions MatLauncher asks before it installs quietly. File types: key "type:.md".
     /// </summary>
     internal static IEnumerable<MatSetupOption> Options()
     {

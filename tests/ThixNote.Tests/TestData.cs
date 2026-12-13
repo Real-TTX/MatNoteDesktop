@@ -22,7 +22,7 @@ internal sealed class TestData : IDisposable
         AutostartService.UseInMemoryEntry(false); // never the Run key or a LaunchAgent of the user
         UpdateService.SetStateForTests(null);
         UseNoCloud();
-        CloudHandoff.Folder = Path.Combine(Folder, "handoff"); // never the sign-in a real ThixLauncher left
+        CloudHandoff.Folder = Path.Combine(Folder, "handoff"); // never the sign-in a real MatLauncher left
         NoteLibrary.UseTrashForTests(TrashFolder);
         Notes = withSampleNotes ? SampleNotes.Create(AppPaths.DefaultNotesFolder) : new Dictionary<string, string>();
     }
