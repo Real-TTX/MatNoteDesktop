@@ -7,7 +7,7 @@
 # Runs on macOS (codesign, ditto, hdiutil). The document types are the file types of src/ThixNote.Core/installer.json
 # (SETUP-08; a test holds them together): ThixNote owns .txts (own document icon) and is offered for .md and .txt under
 # "Öffnen mit". Which of them open with ThixNote on a double click, "ThixNote --configure --file-types=…" decides
-# (ThixLauncher calls it after copying the bundle; Launch Services, per user).
+# (MatLauncher calls it after copying the bundle; Launch Services, per user).
 # Without an Apple Developer ID the app is signed ad hoc (needed on Apple Silicon); Gatekeeper then asks once
 # (right click > Öffnen, or System Settings > Privacy & Security).
 set -eu

@@ -866,7 +866,7 @@ public sealed class SyncTests : IDisposable
     }
 
     [Fact]
-    public async Task Installed_by_ThixLauncher_ThixNote_connects_with_its_sign_in_once()
+    public async Task Installed_by_MatLauncher_ThixNote_connects_with_its_sign_in_once()
     {
         _anna.Use();
         Assert.Null(await SyncService.ConnectFromLauncherAsync());
@@ -886,7 +886,7 @@ public sealed class SyncTests : IDisposable
     }
 
     [Fact]
-    public async Task A_sign_in_of_ThixLauncher_waits_while_the_cloud_is_away_and_goes_when_it_was_used()
+    public async Task A_sign_in_of_MatLauncher_waits_while_the_cloud_is_away_and_goes_when_it_was_used()
     {
         _anna.Use();
         var handoff = new DeviceHandoff(Server, _cloud.LeaveHandoff("ANNA-PC"), FakeCloud.UserName, DateTimeOffset.UtcNow.AddDays(1));

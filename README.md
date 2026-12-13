@@ -32,9 +32,9 @@ Fertige Builds liegen unter [Releases](https://github.com/Real-TTX/ThixNote/rele
 
 - **Windows:** `ThixNoteSetup.exe` installiert ThixNote für dein Benutzerkonto, ohne Administratorrechte, nach `%LocalAppData%\Programs\ThixNote`. Die Exe ist zugleich ihr eigenes Setup: Starten heißt installieren oder aktualisieren, „Installierte Apps“ ruft die Deinstallation auf.
 - **macOS:** `ThixNote-macOS-arm64.dmg` (Apple Silicon) oder `ThixNote-macOS-x64.dmg` (Intel) öffnen und ThixNote in „Programme“ ziehen.
-- Oder über **ThixLauncher**, der die Thix-Apps installiert und aktuell hält.
+- Oder über **MatLauncher**, der die Thix-Apps installiert und aktuell hält.
 
-**Ohne Fenster** (ThixLauncher, ThixInstall, Skripte, Intune) – die Optionen des Setups als Argumente (MatDesign SETUP-05/08;
+**Ohne Fenster** (MatLauncher, ThixInstall, Skripte, Intune) – die Optionen des Setups als Argumente (MatDesign SETUP-05/08;
 was angeboten wird, steht in `src/ThixNote.Core/installer.json` und im Update-Manifest unter `installer`):
 
 | Befehl | Wirkung |

@@ -8,7 +8,7 @@ namespace ThixNote.Core.Business;
 /// The install options of ThixNote (SETUP-08 of MatDesign) – one contract for every Thix app:
 /// <list type="bullet">
 /// <item><see cref="Config"/>: what the setup offers, from <c>installer.json</c> (embedded; CI puts the same file into the update
-/// manifest as <c>"installer"</c>, where ThixLauncher and ThixInstall read it): desktop shortcut, automatic updates and the
+/// manifest as <c>"installer"</c>, where MatLauncher and ThixInstall read it): desktop shortcut, automatic updates and the
 /// file types .md, .txt and .txts. ThixNote has no tray, so it offers no autostart.</item>
 /// <item><see cref="Parse"/>: the command line of SETUP-05 – <c>--quiet</c> (install), <c>--update</c>, <c>--configure</c>
 /// (only apply), <c>--uninstall</c>, <c>--start</c>, and the options <c>--desktop-shortcut=yes|no</c>,
@@ -85,7 +85,7 @@ public static class InstallerOptions
         return new SetupRequest(action, choices, args.Contains(QuietArgument), args.Contains(StartArgument));
     }
 
-    /// <summary>The arguments of SETUP-05 for these choices (what ThixLauncher passes; tests and documentation).</summary>
+    /// <summary>The arguments of SETUP-05 for these choices (what MatLauncher passes; tests and documentation).</summary>
     public static IReadOnlyList<string> ToArguments(InstallChoices choices)
     {
         var arguments = new List<string>();
