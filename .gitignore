@@ -489,3 +489,6 @@ artifacts/
 
 # Setup downloaded from a GitHub release into the repo root for testing
 /ThixNote-Setup-*.exe
+
+# the MatCloud contract copy has a Backups folder (Backup*/ above would hide it)
+!src/ThixNote.Core/MatCloud/Backups/
