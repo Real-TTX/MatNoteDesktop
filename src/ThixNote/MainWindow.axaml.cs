@@ -44,8 +44,15 @@ public partial class MainWindow : MatWindow
     private readonly IconLabel _newFolderLabel = new() { Icon = "plus", Text = "Neuer Ordner …" };
     private readonly IconLabel _notesFolderLabel = new() { Icon = "folder-open", Text = "Notizordner öffnen" };
     private readonly TextBlock _cloudText = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170 };
+    private readonly MatIcon _cloudIcon = new() { Icon = "cloud", Size = 16 };
     private readonly Avalonia.Controls.Shapes.Ellipse _cloudDot = new() { Width = 8, Height = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -2, -1) };
     private Button _cloudButton = null!;
+    private Button _openFolderButton = null!;
+
+    /// <summary>The open library in the title bar, before the tabs – only with more than one library; a click lists the others.</summary>
+    private readonly Button _libraryButton;
+    private readonly MatIcon _libraryIcon = new() { Size = 14, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _libraryText = new() { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.SemiBold, MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis };
     private bool _isCompact;
     private bool _isLaidOut;
 
@@ -116,7 +123,26 @@ public partial class MainWindow : MatWindow
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         PageHost.Content = Notes;
 
-        TitleCenter.Content = Notes.Tabs; // the tabs in the title bar, as in Notepad
+        // The tabs in the title bar, as in Notepad; before them the open library when there is more than one.
+        _libraryButton = new Button
+        {
+            Theme = Ui.Theme("MatButton.Ghost"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 6, 0),
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children = { _libraryIcon, _libraryText, new MatIcon { Icon = "chevron-down", Size = 12, VerticalAlignment = VerticalAlignment.Center } },
+            },
+        };
+        _libraryButton.Click += (_, _) => ShowLibraryMenu();
+        var titleCenter = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        titleCenter.Children.Add(_libraryButton);
+        Grid.SetColumn(Notes.Tabs, 1);
+        titleCenter.Children.Add(Notes.Tabs);
+        TitleCenter.Content = titleCenter;
+        RefreshLibrary();
 
         PlacementChanged += (_, placement) => SettingsService.Remember(current => current with
         {
@@ -148,12 +174,19 @@ public partial class MainWindow : MatWindow
         // The sync with MatCloud: its state at the foot of the menu, the notes it changed in the list and the tabs.
         SyncService.StatusChanged += OnSyncStatusChanged;
         SyncService.NotesChanged += OnNotesSynced;
+        LibraryService.Changed += OnLibrariesChanged;
         Closed += (_, _) =>
         {
             SyncService.StatusChanged -= OnSyncStatusChanged;
             SyncService.NotesChanged -= OnNotesSynced;
+            LibraryService.Changed -= OnLibrariesChanged;
         };
     }
+
+    /// <summary>The open library in the title bar (tests).</summary>
+    internal Button LibraryButton => _libraryButton;
+
+    internal string LibraryTitle => _libraryText.Text ?? string.Empty;
 
     /// <summary>Set by App when ThixNote ends (update, setup): the window then closes without asking anything.</summary>
     public bool IsExiting { get; set; }
@@ -315,13 +348,13 @@ public partial class MainWindow : MatWindow
 
     /// <summary>
     /// At the foot of the menu: a new folder, the notes folder in Explorer / Finder and the state of the cloud (it leads to
-    /// Einstellungen › Cloud); icons only on the rail.
+    /// Einstellungen › Verbindungen); icons only on the rail.
     /// </summary>
     private StackPanel BuildMenuFoot()
     {
         var notes = Notes.ViewModel;
         var newFolder = new Button { Content = _newFolderLabel, Theme = Ui.Theme("MatButton.Ghost"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Command = notes.CreateFolderCommand };
-        var openFolder = new Button { Content = _notesFolderLabel, Theme = Ui.Theme("MatButton.Ghost"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Command = notes.OpenNotesFolderCommand };
+        var openFolder = _openFolderButton = new Button { Content = _notesFolderLabel, Theme = Ui.Theme("MatButton.Ghost"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Command = notes.OpenNotesFolderCommand };
         ToolTip.SetTip(newFolder, "Neuer Ordner");
         ToolTip.SetTip(openFolder, $"Notizordner öffnen ({notes.NotesFolder})");
         AutomationProperties.SetName(newFolder, "Neuer Ordner");
@@ -336,10 +369,10 @@ public partial class MainWindow : MatWindow
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
-                Children = { new Panel { Children = { new MatIcon { Icon = "cloud", Size = 16 }, _cloudDot } }, _cloudText },
+                Children = { new Panel { Children = { _cloudIcon, _cloudDot } }, _cloudText },
             },
         };
-        _cloudButton.Click += (_, _) => ShowSettings(SettingsPage.CloudTab);
+        _cloudButton.Click += (_, _) => ShowSettings(SettingsPage.ConnectionsTab);
         return new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 0, 8), Children = { newFolder, openFolder, _cloudButton } };
     }
 
@@ -354,16 +387,18 @@ public partial class MainWindow : MatWindow
     {
         var cloud = SettingsService.Get().Cloud;
         var status = SyncService.Status;
+        var server = cloud.Kind == CloudKind.MatNote;
         _cloudButton.IsVisible = !AccessPolicy.IsCloudDisabled;
         (_cloudText.Text, var dot) = status.State switch
         {
-            CloudState.Online => ($"Synchronisiert · {cloud.UserName}", "Mat.Success"),
+            CloudState.Online => ($"Synchronisiert · {(server ? LibraryWords.Host(cloud.ServerUrl) : cloud.UserName)}", "Mat.Success"),
             CloudState.Syncing => ("Synchronisiere …", "Mat.Accent"),
             CloudState.Connecting => ("Verbinde …", "Mat.Accent"),
-            CloudState.Offline => ("Cloud nicht erreichbar", "Mat.Warning"),
-            CloudState.SignedOut => ("Abgemeldet – neu anmelden", "Mat.Danger"),
-            _ => cloud.IsConnected ? ("Cloud verbunden", "Mat.Success") : ("Mit Cloud verbinden", (string?)null),
+            CloudState.Offline => (server ? "Server nicht erreichbar" : "MatCloud nicht erreichbar", "Mat.Warning"),
+            CloudState.SignedOut => ("Abgemeldet – neu verbinden", "Mat.Danger"),
+            _ => cloud.IsConnected ? (server ? "Server verbunden" : "MatCloud verbunden", "Mat.Success") : ("Verbinden", (string?)null),
         };
+        _cloudIcon.Icon = cloud.IsConnected && server ? "server" : "cloud";
         _cloudDot.IsVisible = dot is not null;
         if (dot is not null)
         {
@@ -375,7 +410,79 @@ public partial class MainWindow : MatWindow
         AutomationProperties.SetName(_cloudButton, _cloudText.Text);
     }
 
-    private void OnSyncStatusChanged(object? sender, SyncStatus status) => Ui.Post(RefreshCloudState);
+    private void OnSyncStatusChanged(object? sender, SyncStatus status) => Ui.Post(() =>
+    {
+        RefreshCloudState();
+        RefreshLibrary(); // a sign-in or a sign-out changes where the open library is
+    });
+
+    private void OnLibrariesChanged(object? sender, EventArgs e) => Ui.Post(() =>
+    {
+        RefreshLibrary();
+        RefreshCloudState();
+    });
+
+    /// <summary>The open library in the title bar (only when there are others to switch to) and the notes folder at the foot of the menu.</summary>
+    internal void RefreshLibrary()
+    {
+        var libraries = LibraryService.All();
+        var active = LibraryService.Active;
+        _libraryButton.IsVisible = libraries.Count > 1;
+        _libraryIcon.Icon = LibraryWords.Icon(active);
+        _libraryText.Text = active.Name;
+        ToolTip.SetTip(_libraryButton, $"{active.Name} · {LibraryWords.Where(active)}\nBibliothek wechseln");
+        AutomationProperties.SetName(_libraryButton, $"Bibliothek {active.Name} – wechseln");
+        if (_openFolderButton is not null)
+        {
+            ToolTip.SetTip(_openFolderButton, $"Notizordner öffnen ({Notes.ViewModel.NotesFolder})");
+        }
+    }
+
+    /// <summary>The libraries to switch to (the open one ticked), then "Verbindungen …" (Einstellungen › Verbindungen: a new library, Umbenennen, Trennen).</summary>
+    private void ShowLibraryMenu()
+    {
+        var menu = new MenuFlyout();
+        var activeId = LibraryService.Active.Id;
+        foreach (var library in LibraryService.All())
+        {
+            var id = library.Id;
+            var item = new MenuItem
+            {
+                Header = library.Name,
+                Icon = new MatIcon { Icon = id == activeId ? "check" : LibraryWords.Icon(library), Size = 16 },
+            };
+            ToolTip.SetTip(item, LibraryWords.Where(library));
+            item.Click += (_, _) => OpenLibrary(id);
+            menu.Items.Add(item);
+        }
+
+        menu.Items.Add(new Separator());
+        var manage = new MenuItem { Header = "Verbindungen …", Icon = new MatIcon { Icon = "settings", Size = 16 } };
+        manage.Click += (_, _) => ShowSettings(SettingsPage.ConnectionsTab);
+        menu.Items.Add(manage);
+        menu.ShowAt(_libraryButton);
+    }
+
+    /// <summary>Opens another library: the tabs of the one left close, the list shows the other one.</summary>
+    public void OpenLibrary(string id)
+    {
+        try
+        {
+            Notes.ViewModel.OpenLibrary(id);
+        }
+        catch (BusinessException exception)
+        {
+            _ = ConfirmDialog.ShowMessageAsync(this, "ThixNote", exception.Message);
+            return;
+        }
+
+        RefreshLibrary();
+        RefreshCloudState();
+        if (PageHost.Content == Notes)
+        {
+            ShowNotes();
+        }
+    }
 
     private void OnNotesSynced(object? sender, IReadOnlyList<NoteChange> changes) => Ui.Post(() => Notes.ViewModel.ApplySyncChanges(changes));
 

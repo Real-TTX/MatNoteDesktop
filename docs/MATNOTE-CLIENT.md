@@ -50,8 +50,13 @@ change.
    `SyncTests` run against `FakeCloud`, and an end-to-end test against a real MatNote when `THIXNOTE_MATNOTE_URL` and `THIXNOTE_MATNOTE_TOKEN` are set (`MatNoteEndToEndTests`;
    passed against MatNote 17010d6). MatCloud with MatNote's module (`/api/v1/note`) as a third way is not part of 5c.1: a MatCloud library keeps the
    general sync until MatCloud runs the module.
-2. **5c.2 – Verbindungen**: Einstellungen › Verbindungen (Matthix.Apps `docs/CONNECTIONS.md`: "Dieser Computer", "Server verbinden",
-   "Mit MatCloud synchronisieren", "Trennen"), the library switcher in the title bar, the snapshots.
+2. **5c.2 – Verbindungen** (built 2026-12-16): Einstellungen › Verbindungen (Matthix.Apps `docs/CONNECTIONS.md`: "Dieser Computer", "Server verbinden",
+   "Mit MatCloud synchronisieren", "Trennen"), the library switcher in the title bar, the snapshots. The tab shows the open library first (its two ways to
+   connect, its sign-in, or its connection with "Trennen" = the sync ends, the library stays here), then a card per library (Öffnen, Umbenennen, Trennen =
+   it leaves this computer's list, its folder and notes stay) and "Neue Bibliothek …" (name, a folder that follows the name, where its notes are kept; the
+   sign-in follows at once). A switch saves every tab and closes the tabs of the library left. A library the server signed out keeps its address and its
+   kind, so the tab offers that server's sign-in again. Not yet: "Trennen" of a library that is not open forgets its token without signing the device out
+   at the server (the server lists it until it is removed there).
 3. **5c.3 – sharing**: "Mit mir geteilt" (folders as a tree, notes, read only or editable; never files in a notes folder: D3), "Freigeben" (a person
    by the exact name, a link with password, last day, downloads), "Von mir geteilt".
 4. **5c.4 – links, parameters, other types**: `[Title](note:ID)` opens the note (and shows it inline as MatNote does), `{{name}}` asks for values

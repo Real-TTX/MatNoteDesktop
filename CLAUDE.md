@@ -34,7 +34,7 @@ only hides the window).
   arrives between a computer's pull and its push; `SaveInBrowser` = a save on the cloud's pages), a library on a MatNote server against `FakeMatNote` (`MatNoteSyncTests`: MatNote's API for apps in memory – the device sign-in allowed or
   refused in "the browser", revisions with 409 `current` and `protected`, folders, types that are no files, 401 –; the libraries of one computer,
   the takeover of old settings), the installation in test locations (Windows), the update rules, and the **UI rendered headless** with Avalonia + Skia
-  (`UiTests`: keyboard flows, the narrow window, the snapshots; `THIXNOTE_SCREENSHOTS=<folder>` keeps the pictures – look at
+  (`UiTests`: keyboard flows, the narrow window, Einstellungen › Verbindungen against FakeCloud / FakeMatNote, a new library and the switch, the snapshots; `THIXNOTE_SCREENSHOTS=<folder>` keeps the pictures – look at
   them). Tests never touch the real notes, settings, registry values, Keychain or recycle bin, and never open a browser
   (`TestData`, `InstallService.UseLocationsForTests`, `Ui.OpenExternalForTests`).
   `THIXNOTE_CLOUD_URL` / `_USER` / `_PASSWORD` enable `CloudEndToEndTests` (two computers against a real MatCloud, e.g. the local stack of
@@ -46,8 +46,9 @@ only hides the window).
   notes in `<folder>/Notizen`), which never meets the installed one.
 - **Snapshots:** `dotnet run --project src/ThixNote -- --snapshot docs/images` draws every window headless from the sample
   notes (`SampleNotes`), pinned clock 16.11.2026 14:32, version 1.1.0, ANNA-PC, light and dark: `setup-*`,
-  `main-{notes,preview,locked,compact (the compact view),folded,settings,about}`, `main-settings-cloud{-signin,-code,}` (Einstellungen ›
-  Cloud: the sign-in, the code waiting for the browser, connected – fixed values, no cloud), `dialog-{password,rename}`,
+  `main-{notes,preview,locked,compact (the compact view),folded,settings,about}`, `main-settings-connections{-signin,-code,}` (Einstellungen ›
+  Verbindungen with three libraries: the sign-in at a server, the code waiting for the browser, the open library connected – fixed values, no
+  server; `SettingsPage.DisplayPathForSnapshot` shows Anna's folders), `dialog-{password,rename}`,
   `toast`. The README uses them; a new window or page goes into `Snapshot.cs`. No real path or note may show in a picture.
 - The Windows publish (win-x64) is a **trimmed** single file (`TrimMode=partial`, about 35 MB). `ThixNote.exe --self-test
   <report>` checks the published program (JSON, encryption, export, the cloud contract, sync index and
@@ -91,7 +92,8 @@ src/ThixNote.Core       (no UI) models, business layer (static classes), infrast
                         FinishServerSignInAsync – the code, MatNote's page /Account/Apps/Link, poll, me; account key matnote:<person id>@<server>; sign-out, the loop: changes
                         of the cloud down -> local changes up -> long poll; 401 signs out, 403 waits; status, NotesChanged),
                         LibraryService (the libraries: All, Active, Add, Open – stops the sync, swaps notes folder and connection, starts again –,
-                        Rename, Remove = "Trennen": token, index and state go, the notes stay; "main" = the library of an installation of before,
+                        Rename, Remove = "Trennen": token, index and state go, the notes stay; SuggestFolder = "ThixNote <name>" beside the
+                        default notes folder, one no library uses; FolderOf; "main" = the library of an installation of before,
                         its index keeps sync-index.json, others sync-index-<id>.json),
                         ISyncTransport (SyncTransport.cs: what NoteSync's items travel through – CloudTransport = MatCloud's general sync,
                         MatNoteTransport = MatNote's API translated into the same items: notes of type markdown / text / protected as .md / .txt /
@@ -145,18 +147,26 @@ src/ThixNote            (Avalonia app)
   MainWindow            MatWindow, starts where it was (MatWindow.RestorePlacement: off the screens connected now centred in its default size, maximised or full screen again
                         on the screen where it was – else the primary one – with normal bounds that fit; PlacementChanged → SettingsService.Remember);
                         OnClosing: with "Anwendung ins Tray minimieren" on the X / Alt+F4 / Cmd+W only hide it (HideToTray, out of
-                        the Dock), off it closes and App ends ThixNote; MatTitleBar (logo + word mark, the TABS of NotesPage), MatNav (Alle Notizen,
-                        Favoriten, the folders, Settings; foot: new folder, notes folder, the cloud state -> Einstellungen › Cloud;
+                        the Dock), off it closes and App ends ThixNote; MatTitleBar (logo + word mark, the TABS of NotesPage; before them the open
+                        library when there is more than one – a click lists the others and "Verbindungen …", OpenLibrary –), MatNav (Alle Notizen,
+                        Favoriten, the folders, Settings; foot: new folder, notes folder, the state of the open library's connection -> Einstellungen › Verbindungen;
                         version = About), page host; hands the sync's NotesChanged to NotesViewModel; ALL shortcuts
                         (OnPreviewKeyDown); ApplyLayout switches to the Notepad layout (compact view, or below 900 px)
   Pages/                NotesPage (search + list of MatCardRow cards; editor: format bar – it sheds groups when narrow –, text,
                         status bar; the Markdown helpers),
                         TabStrip (shown in the title bar), SettingsPage (Allgemein – first "Mit der Anmeldung starten" and
-                        "Anwendung ins Tray minimieren" – | Cloud | Updates | Erweitert; Cloud: address,
-                        device name, "Im Browser anmelden" shows the code big and waits (Abbrechen), user name + password as the
-                        second way, connected: account, state, last sync, "Jetzt synchronisieren", "Abmelden"),
+                        "Anwendung ins Tray minimieren" – | Verbindungen | Updates | Erweitert; Verbindungen (Matthix.Apps
+                        docs/CONNECTIONS.md): first the open library – on this computer "Server verbinden" / "Mit MatCloud synchronisieren",
+                        then its sign-in: address, device name, "Im Browser anmelden" shows the code big and waits (Abbrechen), for MatCloud
+                        user name + password as the second way; connected: account, server, state, last sync, "Jetzt synchronisieren",
+                        "Im Browser öffnen", "Trennen" (SyncService.DisconnectAsync) –, then a card per library (Öffnen, Umbenennen, Trennen =
+                        LibraryService.Remove) and "Neue Bibliothek …" (name, folder following the name, where: this computer, a server,
+                        MatCloud; made and opened, the sign-in follows)),
                         AboutPage
-  ViewModels/           NotesViewModel (list, view, search, tabs, commands; ApplySyncChanges: tabs follow the sync), DocumentViewModel
+  LibraryWords          how a library is named (CONNECTIONS.md: "Bibliothek auf diesem Computer", "Bibliothek auf dem Server · host",
+                        MatCloud), its icon (monitor, server, cloud)
+  ViewModels/           NotesViewModel (list, view, search, tabs, commands; ApplySyncChanges: tabs follow the sync; OpenLibrary: every tab
+                        saved, the tabs of the library left closed, then LibraryService.Open and the list of the other one), DocumentViewModel
                         (one tab: autosave, title from the first line, caret for the status bar, lock/unlock; tells SyncService
                         when it has unsaved changes), LibraryItemViewModel
   Dialogs/              ConfirmDialog, TextInputDialog (rename, new folder), PasswordDialog, ProblemReportDialog

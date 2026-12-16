@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MatDesktop;
 using ThixNote.Core.Business;
 using ThixNote.Core.Infrastructure;
@@ -154,7 +155,7 @@ public sealed class UiTests
     {
         using var data = new TestData(withSampleNotes: true);
         var window = Open(data, SampleNotes.Plan, SampleNotes.Shopping);
-        Assert.Same(window.Notes.Tabs, window.TitleCenter.Content);
+        Assert.True(window.TitleCenter.IsVisualAncestorOf(window.Notes.Tabs));
         Assert.True(window.Notes.Tabs.IsEffectivelyVisible);
         Assert.True(window.Notes.SearchBox.IsEffectivelyVisible);
 
@@ -186,7 +187,7 @@ public sealed class UiTests
         Assert.True(window.IsCompact);
         Assert.True(window.Notes.ViewModel.IsNarrow);
         Assert.False(window.Sidebar.IsVisible);
-        Assert.Same(window.Notes.Tabs, window.TitleCenter.Content);
+        Assert.True(window.TitleCenter.IsVisualAncestorOf(window.Notes.Tabs));
         Assert.False(window.Notes.ViewModel.IsListOpen);
         Assert.True(window.Notes.FormatBar.IsVisible);
         Assert.True(window.Notes.StatusBar.IsVisible);
@@ -258,7 +259,7 @@ public sealed class UiTests
     }
 
     [AvaloniaFact]
-    public void The_cloud_tab_signs_in_in_the_browser_with_the_keyboard()
+    public void The_connections_tab_syncs_with_MatCloud_in_the_browser_with_the_keyboard()
     {
         using var data = new TestData();
         var cloud = new FakeCloud();
@@ -268,14 +269,23 @@ public sealed class UiTests
         try
         {
             var window = Open(data);
-            window.ShowSettings(Pages.SettingsPage.CloudTab);
+            window.ShowSettings(Pages.SettingsPage.ConnectionsTab);
             Settle(window);
             var page = (Pages.SettingsPage)window.PageHost.Content!;
             Assert.True(page.CloudSignIn.IsVisible);
+            Assert.True(page.ConnectChoice.IsVisible);
+            Assert.False(page.ConnectForm.IsVisible);
+
+            // "Mit MatCloud synchronisieren": its sign-in, the address first.
+            Click(page.ConnectCloudButton);
+            Settle(window);
+            Assert.True(page.ConnectForm.IsVisible);
+            Assert.True(page.ServerUrlBox.IsFocused);
+            Assert.Equal("Adresse der MatCloud", page.ServerUrlField.Label);
+            Assert.True(page.ShowPasswordSignInButton.IsVisible);
             Assert.Equal(AppInfo.MachineName, page.DeviceNameBox.Text);
 
             // The address, Enter: the code shows big, the browser opens the cloud's page for it.
-            page.ServerUrlBox.Focus();
             window.KeyTextInput("cloud.example.test");
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             WaitUntil(window, () => page.CloudCode.IsVisible);
@@ -548,6 +558,128 @@ public sealed class UiTests
         again.Close();
         normal.Close();
     }
+
+    [AvaloniaFact]
+    public void The_connections_tab_connects_the_open_library_to_a_server_in_the_browser()
+    {
+        using var data = new TestData();
+        var server = new FakeMatNote();
+        var opened = new List<string>();
+        SyncService.HandlerForTests = () => server;
+        SyncService.ServerPollIntervalForTests = TimeSpan.FromMilliseconds(20);
+        Ui.OpenExternalForTests = opened.Add;
+        try
+        {
+            var window = Open(data);
+            window.ShowSettings(Pages.SettingsPage.ConnectionsTab);
+            Settle(window);
+            var page = (Pages.SettingsPage)window.PageHost.Content!;
+            Assert.Equal("Bibliothek auf diesem Computer", LibraryWords.Where(LibraryService.Active));
+
+            // "Server verbinden": the address of the server, no password way (MatNote signs devices in in the browser only).
+            Click(page.ConnectServerButton);
+            Settle(window);
+            Assert.True(page.ServerUrlBox.IsFocused);
+            Assert.Equal("Adresse des Servers", page.ServerUrlField.Label);
+            Assert.False(page.ShowPasswordSignInButton.IsVisible);
+            window.KeyTextInput("notes.example.test");
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            WaitUntil(window, () => page.CloudCode.IsVisible);
+            Assert.Equal(server.LastUserCode, page.LinkCodeText.Text);
+            Assert.Equal($"https://notes.example.test/Account/Apps/Link?code={server.LastUserCode}", Assert.Single(opened));
+            Assert.Contains("MatNote", page.LinkHintText.Text);
+
+            // Allowed in the browser: the open library is on the server now.
+            server.Approve(server.LastUserCode!);
+            WaitUntil(window, () => page.CloudConnected.IsVisible);
+            Assert.Equal(CloudKind.MatNote, SettingsService.Get().Cloud.Kind);
+            Assert.Equal("Server", page.CloudServerLabel.Text);
+            Assert.Equal(FakeMatNote.PersonName, page.CloudAccountText.Text);
+            Assert.Equal("Bibliothek auf dem Server · notes.example.test", LibraryWords.Where(LibraryService.Active));
+
+            // "Andere Verbindung" is gone with the connection; "Trennen" is what is left.
+            Assert.False(page.CloudSignIn.IsVisible);
+            Assert.True(page.DisconnectButton.IsVisible);
+            window.IsExiting = true;
+            window.Close();
+        }
+        finally
+        {
+            Ui.OpenExternalForTests = null;
+            SyncService.ServerPollIntervalForTests = null;
+        }
+    }
+
+    [AvaloniaFact]
+    public void A_new_library_opens_with_its_own_notes_and_the_title_bar_switches_back()
+    {
+        using var data = new TestData(withSampleNotes: true);
+        var window = Open(data, SampleNotes.Plan);
+        var notes = window.Notes.ViewModel;
+        var sampleCount = notes.LibraryItems.Count;
+        Assert.False(window.LibraryButton.IsVisible, "one library: no switch in the title bar");
+
+        window.ShowSettings(Pages.SettingsPage.ConnectionsTab);
+        Settle(window);
+        var page = (Pages.SettingsPage)window.PageHost.Content!;
+        Assert.Single(page.LibraryList.Children);
+
+        // "Neue Bibliothek …": the name, the folder follows it; Enter makes it and opens it.
+        Click(page.NewLibraryButton);
+        Settle(window);
+        Assert.True(page.NewLibraryForm.IsVisible);
+        Assert.True(page.LibraryNameBox.IsFocused);
+        window.KeyTextInput("Arbeit");
+        Settle(window);
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(data.NotesFolder)!, "ThixNote Arbeit"), page.LibraryFolderBox.Text);
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Settle(window);
+
+        var arbeit = LibraryService.Active;
+        Assert.Equal("Arbeit", arbeit.Name);
+        Assert.True(Directory.Exists(arbeit.NotesFolder));
+        Assert.False(page.NewLibraryForm.IsVisible);
+        Assert.Empty(notes.Documents); // the tab of a note of the library left closed
+        Assert.Empty(notes.LibraryItems);
+        Assert.Equal(2, page.LibraryList.Children.Count);
+        Assert.True(page.ConnectChoice.IsVisible, "a library on this computer offers the two ways");
+        Assert.True(window.LibraryButton.IsVisible);
+        Assert.Equal("Arbeit", window.LibraryTitle);
+
+        // A second one on a server: its sign-in follows right away.
+        Click(page.NewLibraryButton);
+        Settle(window);
+        page.LibraryNameBox.Text = "Team";
+        page.LibraryKindChoice.SelectedIndex = 1;
+        Click(page.AddLibraryButton);
+        Settle(window);
+        Assert.Equal("Team", LibraryService.Active.Name);
+        Assert.True(page.ConnectForm.IsVisible);
+        Assert.True(page.ServerUrlBox.IsFocused);
+        Assert.Equal("Adresse des Servers", page.ServerUrlField.Label);
+        Assert.Equal(3, page.LibraryList.Children.Count);
+
+        // The same name for the folder is refused at the field; no library is made.
+        Click(page.NewLibraryButton);
+        Settle(window);
+        page.LibraryNameBox.Text = "Noch eine";
+        page.LibraryFolderBox.Text = arbeit.NotesFolder;
+        Click(page.AddLibraryButton);
+        Settle(window);
+        Assert.True(page.NewLibraryForm.IsVisible);
+        Assert.Equal(3, LibraryService.All().Count);
+
+        // Back through the title bar: the notes of before.
+        window.OpenLibrary(LibraryService.MainId);
+        Settle(window);
+        Assert.Equal(LibraryService.MainId, LibraryService.Active.Id);
+        Assert.Equal(sampleCount, notes.LibraryItems.Count);
+        Assert.Equal(LibraryService.DefaultName(new CloudSettings()), window.LibraryTitle);
+        window.IsExiting = true;
+        window.Close();
+    }
+
+    private static void Click(Avalonia.Controls.Button button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
 
     private static RawInputModifiers CommandModifier => OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
 

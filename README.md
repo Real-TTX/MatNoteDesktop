@@ -20,9 +20,9 @@ Eine bewusst einfache Notiz-App für Windows und macOS (C#, Avalonia mit MatDesk
 |---|---|
 | ![Einstellungen mit Autostart, „Anwendung ins Tray minimieren“, Erscheinungsbild, Notizordner, Kompaktansicht, Zeilenumbruch und Textgröße](docs/images/main-settings-light.png) | ![Optionen des Setups](docs/images/setup-options-light.png) |
 
-| Mit MatCloud verbinden | Verbunden |
+| Server verbinden | Verbunden |
 |---|---|
-| ![Anmeldung im Browser: ThixNote zeigt den Code, der im Browser bestätigt wird](docs/images/main-settings-cloud-code-light.png) | ![Einstellungen › Cloud: verbunden, Status und zuletzt synchronisiert](docs/images/main-settings-cloud-light.png) |
+| ![Einstellungen › Verbindungen: die geöffnete Bibliothek wird im Browser an einem MatNote-Server angemeldet, darunter die Bibliotheken](docs/images/main-settings-connections-code-light.png) | ![Einstellungen › Verbindungen: die geöffnete Bibliothek ist mit dem Server verbunden, Status und zuletzt synchronisiert](docs/images/main-settings-connections-light.png) |
 
 Alle Bilder in [`docs/images`](docs/images) gibt es hell und dunkel. Sie entstehen mit `ThixNote --snapshot` aus Beispielnotizen.
 
@@ -114,17 +114,26 @@ Administratoren können per Richtlinie eingreifen: Windows `HKLM\SOFTWARE\Polici
 | Strg+Umschalt+K | Kompaktansicht ein und aus |
 | Strg+, | Einstellungen |
 
+## Bibliotheken und Verbindungen
+
+Deine Notizen liegen in **Bibliotheken**, jede in einem eigenen Notizordner. Eine Bibliothek liegt nur auf diesem Computer, auf einem **Server** (einem eigenen MatNote, z. B. `https://notes.example.com`) oder in **MatCloud**. Abgeglichen wird die geöffnete Bibliothek.
+
+- **Einstellungen › Verbindungen** zeigt oben die geöffnete Bibliothek. Liegt sie nur hier, bietet ThixNote „Server verbinden“ und „Mit MatCloud synchronisieren“ an, beide mit Anmeldung im Browser (MatCloud auch mit Benutzername und Passwort). „Trennen“ beendet den Abgleich, die Notizen bleiben hier und auf dem Server.
+- Darunter stehen alle Bibliotheken: „Öffnen“, „Umbenennen“, „Trennen“ (die Bibliothek verschwindet aus ThixNote, ihr Ordner und ihre Notizen bleiben). „Neue Bibliothek …“ fragt nach Name, Ordner (er folgt dem Namen, z. B. „ThixNote Arbeit“ neben dem Notizordner) und wo die Notizen liegen. Auf einem Server oder in MatCloud folgt die Anmeldung gleich darunter.
+- Mit mehr als einer Bibliothek steht die geöffnete in der Titelleiste vor den Tabs. Ein Klick listet die anderen. Beim Wechsel werden alle Tabs gespeichert, die Tabs der verlassenen Bibliothek schließen sich.
+- Auf einem Server kommen Notizen vom Typ Markdown, Text und Geschützt als `.md`, `.txt` und `.txts` herunter. Andere Typen (Rich Text, Word …) bleiben auf dem Server.
+
 ## Sync mit MatCloud
 
-Mit MatCloud, der Cloud der Thix-Apps (selbst betrieben, Docker), sind deine Notizen auf allen PCs und Macs gleich – und im Browser unter `/Note` deiner MatCloud: lesen (Markdown als Seite), suchen, schreiben, umbenennen, verschieben, löschen; geschützte Notizen werden nur im Browser mit ihrem Kennwort geöffnet. ThixNote legt seine Notizen in der allgemeinen Synchronisierung von MatCloud ab (App `note`); die Seiten im Browser (Modul `MatCloud.Apps.Note`) lesen und schreiben dieselben Einträge. „Im Browser öffnen“ in Einstellungen › Cloud führt dorthin.
+Mit MatCloud, der Cloud der Thix-Apps (selbst betrieben, Docker), sind deine Notizen auf allen PCs und Macs gleich – und im Browser unter `/Note` deiner MatCloud: lesen (Markdown als Seite), suchen, schreiben, umbenennen, verschieben, löschen; geschützte Notizen werden nur im Browser mit ihrem Kennwort geöffnet. ThixNote legt seine Notizen in der allgemeinen Synchronisierung von MatCloud ab (App `note`); die Seiten im Browser (Modul `MatCloud.Apps.Note`) lesen und schreiben dieselben Einträge. „Im Browser öffnen“ in Einstellungen › Verbindungen führt dorthin.
 
-**Verbinden:** Einstellungen › Cloud (Strg+, und dann der Tab „Cloud“, oder unten im Menü „Mit Cloud verbinden“).
+**Verbinden:** Einstellungen › Verbindungen (Strg+, und dann der Tab „Verbindungen“, oder unten im Menü „Verbinden“), dort „Mit MatCloud synchronisieren“.
 
 1. Die Adresse deiner MatCloud eintragen (z. B. `https://cloud.example.com`) und den Namen dieses Geräts prüfen.
 2. **Im Browser anmelden:** ThixNote zeigt einen Code groß an und öffnet die Anmeldeseite der Cloud. Dort anmelden (mit Passwort oder über MatIdentity), den Code vergleichen und bestätigen. ThixNote verbindet sich dann von selbst; „Abbrechen“ beendet das Warten.
 3. Oder **mit Benutzername und Passwort** eines lokalen Kontos der Cloud. Das Passwort wird nur für die Anmeldung gebraucht und nie gespeichert.
 
-Gespeichert wird nur ein Geräte-Token, geschützt für dein Benutzerkonto (Windows: DPAPI, macOS: Schlüsselbund). In der Cloud unter „Geräte“ lässt sich der Computer jederzeit entfernen; ThixNote meldet sich dann ab. „Abmelden“ in den Einstellungen tut dasselbe von hier aus, die Notizen auf dem Computer bleiben.
+Gespeichert wird nur ein Geräte-Token, geschützt für dein Benutzerkonto (Windows: DPAPI, macOS: Schlüsselbund). In der Cloud unter „Geräte“ lässt sich der Computer jederzeit entfernen; ThixNote meldet sich dann ab. „Trennen“ in den Einstellungen tut dasselbe von hier aus, die Notizen auf dem Computer bleiben.
 
 **Was abgeglichen wird:**
 
@@ -134,7 +143,7 @@ Gespeichert wird nur ein Geräte-Token, geschützt für dein Benutzerkonto (Wind
 - **Konflikt:** Wurde eine Notiz hier und auf einem anderen Gerät geändert, bleiben beide. Die Fassung aus der Cloud behält den Namen, die von hier liegt daneben als „Titel (Konflikt Gerätename).md“ und wird als eigene Notiz abgeglichen.
 - Eine Notiz, die in einem Tab ungespeicherte Änderungen hat, wird nie angefasst. Ihre Änderung aus der Cloud wartet, bis du speicherst. Offene Tabs folgen einer Umbenennung von anderswo und zeigen den neuen Text.
 - Beim ersten Verbinden gehen alle Notizen dieses Computers hoch und alle aus der Cloud kommen herunter. Notizen, die es auf beiden Seiten schon gleich gab, werden zusammengeführt statt verdoppelt.
-- ThixNote gleicht im Hintergrund ab: sofort nach dem Speichern, und Änderungen anderer Geräte kommen innerhalb von Sekunden (Long Poll). Ohne Netz wartet es und versucht es wieder. Der Stand steht unten im Menü und unter Einstellungen › Cloud („Jetzt synchronisieren“).
+- ThixNote gleicht im Hintergrund ab: sofort nach dem Speichern, und Änderungen anderer Geräte kommen innerhalb von Sekunden (Long Poll). Ohne Netz wartet es und versucht es wieder. Der Stand steht unten im Menü und unter Einstellungen › Verbindungen („Jetzt synchronisieren“).
 - Wählst du einen anderen Notizordner, wird dieser mit der Cloud abgeglichen wie beim ersten Verbinden.
 
 ## Umstieg von QuickNote

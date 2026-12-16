@@ -207,6 +207,14 @@ public static class NoteLibrary
     /// <summary>Tests send what goes into the trash into their own folder (null: the recycle bin / trash of the system again).</summary>
     internal static void UseTrashForTests(string? folder) => _trashForTests = folder;
 
+    /// <summary>The path lies in the folder or one of its sub folders.</summary>
+    public static bool IsInFolder(string folder, string path)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(path);
+        return full.Length > root.Length && EncryptionSession.PathComparer.Equals(full[..root.Length], root);
+    }
+
     public static bool IsSamePath(string? first, string? second)
         => first is not null && second is not null
            && EncryptionSession.PathComparer.Equals(Path.GetFullPath(first), Path.GetFullPath(second));

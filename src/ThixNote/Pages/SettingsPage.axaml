@@ -3,7 +3,7 @@
              xmlns:mat="using:MatDesktop"
              xmlns:controls="using:ThixNote.Controls"
              x:Class="ThixNote.Pages.SettingsPage">
-  <!-- Settings in tabs: Allgemein | Cloud | Updates | Erweitert. A switch applies at once (like macOS). -->
+  <!-- Settings in tabs: Allgemein | Verbindungen | Updates | Erweitert. A switch applies at once (like macOS). -->
   <Border Background="{DynamicResource Mat.Surface}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="28,22,28,28" MaxWidth="820" HorizontalAlignment="Left">
@@ -64,40 +64,59 @@
             </StackPanel>
           </TabItem>
 
-          <!-- ===== Cloud ===== -->
-          <TabItem x:Name="CloudTabItem" Header="Cloud">
+          <!-- ===== Verbindungen (Matthix.Apps docs/CONNECTIONS.md): the libraries, then the connection of the open one ===== -->
+          <TabItem x:Name="CloudTabItem" Header="Verbindungen">
             <StackPanel>
               <TextBlock Theme="{StaticResource MatText.Muted}" Margin="0,0,0,16" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
-                         Text="Mit MatCloud sind deine Notizen auf allen PCs und Macs gleich: neue Notizen, Änderungen, Umbenennungen und gelöschte Notizen werden abgeglichen. Mit Kennwort geschützte Notizen gehen nur verschlüsselt in die Cloud." />
+                         Text="Deine Notizen liegen in Bibliotheken, jede in einem eigenen Notizordner: nur auf diesem Computer, mit einem MatNote-Server oder mit MatCloud abgeglichen. Abgeglichen wird die geöffnete Bibliothek. Mit Kennwort geschützte Notizen verlassen diesen Computer nur verschlüsselt." />
               <controls:InfoBar x:Name="CloudMessage" />
 
-              <!-- Not connected: in the browser (every account), or with user name and password (a local account of the cloud) -->
+              <TextBlock x:Name="ActiveLibraryTitle" Theme="{StaticResource MatText.SectionTitle}" Margin="0,0,0,8" />
+
+              <!-- Not connected: the two ways ("Server verbinden", "Mit MatCloud synchronisieren"), then the sign-in of the one chosen -->
               <StackPanel x:Name="CloudSignIn" MaxWidth="460" HorizontalAlignment="Left">
-                <mat:MatFormField Label="Adresse der Cloud" controls:FormErrors.Field="ServerUrl" Hint="Die Adresse deiner MatCloud, z. B. https://cloud.example.com">
-                  <TextBox x:Name="ServerUrlBox" Watermark="https://" AutomationProperties.Name="Adresse der Cloud" />
-                </mat:MatFormField>
-                <mat:MatFormField Label="Name dieses Geräts" controls:FormErrors.Field="DeviceName" Hint="So erscheint dieser Computer in der Cloud unter „Geräte“.">
-                  <TextBox x:Name="DeviceNameBox" AutomationProperties.Name="Name dieses Geräts" />
-                </mat:MatFormField>
-                <controls:ActionBar Margin="0,6,0,0">
-                  <Button x:Name="BrowserSignInButton" Theme="{StaticResource MatButton.Primary}" Click="OnBrowserSignInClick">
-                    <controls:IconLabel Icon="globe" Text="Im Browser anmelden" />
-                  </Button>
-                </controls:ActionBar>
-                <Button x:Name="ShowPasswordSignInButton" Theme="{StaticResource MatButton.Link}" Margin="0,16,0,0" Click="OnShowPasswordSignInClick"
-                        Content="Mit Benutzername und Passwort anmelden" />
-                <StackPanel x:Name="PasswordSignIn" IsVisible="False" Margin="0,12,0,0">
-                  <mat:MatFormField Label="Benutzername" controls:FormErrors.Field="UserName">
-                    <TextBox x:Name="UserNameBox" AutomationProperties.Name="Benutzername" />
-                  </mat:MatFormField>
-                  <mat:MatFormField Label="Passwort" controls:FormErrors.Field="Password" Hint="Wird nur für die Anmeldung gebraucht und nicht gespeichert.">
-                    <TextBox x:Name="PasswordBox" PasswordChar="●" AutomationProperties.Name="Passwort" />
-                  </mat:MatFormField>
-                  <controls:ActionBar Margin="0,6,0,0">
-                    <Button x:Name="PasswordSignInButton" Click="OnPasswordSignInClick">
-                      <controls:IconLabel Icon="login" Text="Anmelden" />
+                <StackPanel x:Name="ConnectChoice" Spacing="10">
+                  <TextBlock x:Name="ConnectChoiceText" Theme="{StaticResource MatText.Muted}" TextWrapping="Wrap"
+                             Text="Diese Bibliothek liegt nur auf diesem Computer. Verbinde sie mit einem MatNote-Server oder mit MatCloud, damit die Notizen überall gleich sind." />
+                  <controls:ActionBar>
+                    <Button x:Name="ConnectServerButton" Click="OnConnectServerClick">
+                      <controls:IconLabel Icon="server" Text="Server verbinden" />
+                    </Button>
+                    <Button x:Name="ConnectCloudButton" Click="OnConnectCloudClick">
+                      <controls:IconLabel Icon="cloud" Text="Mit MatCloud synchronisieren" />
                     </Button>
                   </controls:ActionBar>
+                </StackPanel>
+                <StackPanel x:Name="ConnectForm" IsVisible="False">
+                  <mat:MatFormField x:Name="ServerUrlField" Label="Adresse der Cloud" controls:FormErrors.Field="ServerUrl" Hint="Die Adresse deiner MatCloud, z. B. https://cloud.example.com">
+                    <TextBox x:Name="ServerUrlBox" Watermark="https://" AutomationProperties.Name="Adresse der Cloud" />
+                  </mat:MatFormField>
+                  <mat:MatFormField x:Name="DeviceNameField" Label="Name dieses Geräts" controls:FormErrors.Field="DeviceName" Hint="So erscheint dieser Computer in der Cloud unter „Geräte“.">
+                    <TextBox x:Name="DeviceNameBox" AutomationProperties.Name="Name dieses Geräts" />
+                  </mat:MatFormField>
+                  <controls:ActionBar Margin="0,6,0,0">
+                    <Button x:Name="BrowserSignInButton" Theme="{StaticResource MatButton.Primary}" Click="OnBrowserSignInClick">
+                      <controls:IconLabel Icon="globe" Text="Im Browser anmelden" />
+                    </Button>
+                    <Button x:Name="OtherConnectionButton" Click="OnOtherConnectionClick">
+                      <controls:IconLabel Icon="back" Text="Andere Verbindung" />
+                    </Button>
+                  </controls:ActionBar>
+                  <Button x:Name="ShowPasswordSignInButton" Theme="{StaticResource MatButton.Link}" Margin="0,16,0,0" Click="OnShowPasswordSignInClick"
+                          Content="Mit Benutzername und Passwort anmelden" />
+                  <StackPanel x:Name="PasswordSignIn" IsVisible="False" Margin="0,12,0,0">
+                    <mat:MatFormField Label="Benutzername" controls:FormErrors.Field="UserName">
+                      <TextBox x:Name="UserNameBox" AutomationProperties.Name="Benutzername" />
+                    </mat:MatFormField>
+                    <mat:MatFormField Label="Passwort" controls:FormErrors.Field="Password" Hint="Wird nur für die Anmeldung gebraucht und nicht gespeichert.">
+                      <TextBox x:Name="PasswordBox" PasswordChar="●" AutomationProperties.Name="Passwort" />
+                    </mat:MatFormField>
+                    <controls:ActionBar Margin="0,6,0,0">
+                      <Button x:Name="PasswordSignInButton" Click="OnPasswordSignInClick">
+                        <controls:IconLabel Icon="login" Text="Anmelden" />
+                      </Button>
+                    </controls:ActionBar>
+                  </StackPanel>
                 </StackPanel>
               </StackPanel>
 
@@ -108,8 +127,7 @@
                     <TextBlock Text="Bestätige diesen Code im Browser:" FontWeight="SemiBold" />
                     <SelectableTextBlock x:Name="LinkCodeText" FontFamily="{DynamicResource Mat.Mono}" FontSize="{DynamicResource Mat.FontSize3xl}"
                                          FontWeight="SemiBold" LetterSpacing="3" Margin="0,4" AutomationProperties.Name="Code" />
-                    <TextBlock Theme="{StaticResource MatText.Muted}" TextWrapping="Wrap"
-                               Text="Der Browser zeigt die Anmeldeseite deiner Cloud. Melde dich dort an, vergleiche den Code und bestätige ihn – ThixNote verbindet sich dann von selbst." />
+                    <TextBlock x:Name="LinkHintText" Theme="{StaticResource MatText.Muted}" TextWrapping="Wrap" />
                     <SelectableTextBlock x:Name="LinkUrlText" FontSize="{DynamicResource Mat.FontSizeSm}" Foreground="{DynamicResource Mat.TextMuted}" TextWrapping="Wrap" />
                   </StackPanel>
                 </Border>
@@ -130,7 +148,7 @@
                   <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
                     <TextBlock Text="Verbunden als" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
                     <TextBlock Grid.Column="1" x:Name="CloudAccountText" Margin="0,4" />
-                    <TextBlock Grid.Row="1" Text="Cloud" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <TextBlock Grid.Row="1" x:Name="CloudServerLabel" Text="MatCloud" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
                     <SelectableTextBlock Grid.Row="1" Grid.Column="1" x:Name="CloudServerText" Margin="0,4" />
                     <TextBlock Grid.Row="2" Text="Dieses Gerät" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
                     <TextBlock Grid.Row="2" Grid.Column="1" x:Name="CloudDeviceText" Margin="0,4" />
@@ -148,10 +166,52 @@
                     <controls:IconLabel Icon="external" Text="Im Browser öffnen" />
                   </Button>
                   <Button x:Name="DisconnectButton" Theme="{StaticResource MatButton.Danger}" controls:ActionBar.Separated="True" Click="OnDisconnectClick">
-                    <controls:IconLabel Icon="logout" Text="Abmelden" />
+                    <controls:IconLabel Icon="logout" Text="Trennen" />
                   </Button>
                 </controls:ActionBar>
               </StackPanel>
+
+              <!-- The libraries: the open one marked, the others can be opened; Umbenennen, Trennen (the notes stay) -->
+              <TextBlock Text="Bibliotheken" Theme="{StaticResource MatText.SectionTitle}" Margin="0,28,0,8" />
+              <StackPanel x:Name="LibraryList" Spacing="8" MaxWidth="640" HorizontalAlignment="Stretch" />
+              <controls:ActionBar x:Name="LibraryActions" Margin="0,10,0,0">
+                <Button x:Name="NewLibraryButton" Click="OnNewLibraryClick">
+                  <controls:IconLabel Icon="plus" Text="Neue Bibliothek …" />
+                </Button>
+              </controls:ActionBar>
+
+              <!-- A new library: its name, its notes folder, where its notes are kept -->
+              <Border x:Name="NewLibraryForm" Theme="{StaticResource MatCard}" IsVisible="False" MaxWidth="640" HorizontalAlignment="Left" Margin="0,12,0,0">
+                <StackPanel>
+                  <TextBlock Text="Neue Bibliothek" FontWeight="SemiBold" Margin="0,0,0,10" />
+                  <mat:MatFormField Label="Name" controls:FormErrors.Field="Name">
+                    <TextBox x:Name="LibraryNameBox" AutomationProperties.Name="Name der Bibliothek" />
+                  </mat:MatFormField>
+                  <mat:MatFormField Label="Notizordner" controls:FormErrors.Field="LibraryFolder" Hint="Ein eigener Ordner – jede Notiz ist eine Datei darin.">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBox x:Name="LibraryFolderBox" AutomationProperties.Name="Notizordner der Bibliothek" />
+                      <Button Grid.Column="1" Margin="8,0,0,0" Click="OnPickLibraryFolderClick">
+                        <controls:IconLabel Icon="folder" Text="Wählen …" />
+                      </Button>
+                    </Grid>
+                  </mat:MatFormField>
+                  <mat:MatFormField Label="Wo liegen die Notizen?">
+                    <ComboBox x:Name="LibraryKindChoice" MinWidth="260" SelectedIndex="0" AutomationProperties.Name="Wo liegen die Notizen?">
+                      <ComboBoxItem Content="Nur auf diesem Computer" />
+                      <ComboBoxItem Content="Auf einem Server (MatNote)" />
+                      <ComboBoxItem Content="In MatCloud" />
+                    </ComboBox>
+                  </mat:MatFormField>
+                  <controls:ActionBar Margin="0,6,0,0">
+                    <Button x:Name="AddLibraryButton" Theme="{StaticResource MatButton.Primary}" Click="OnAddLibraryClick">
+                      <controls:IconLabel Icon="plus" Text="Anlegen und öffnen" />
+                    </Button>
+                    <Button Click="OnCancelNewLibraryClick">
+                      <controls:IconLabel Icon="x" Text="Abbrechen" />
+                    </Button>
+                  </controls:ActionBar>
+                </StackPanel>
+              </Border>
             </StackPanel>
           </TabItem>
 

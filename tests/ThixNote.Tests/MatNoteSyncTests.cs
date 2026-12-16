@@ -288,6 +288,9 @@ public sealed class MatNoteSyncTests : IDisposable
 
         Assert.False(SettingsService.Get().Cloud.IsConnected);
         Assert.Equal(CloudState.SignedOut, SyncService.Status.State);
+
+        // It stays a library of that server: Einstellungen › Verbindungen offers the server's sign-in again.
+        Assert.Equal((Server, CloudKind.MatNote), (SettingsService.Get().Cloud.ServerUrl, SettingsService.Get().Cloud.Kind));
     }
 
     [Fact]
@@ -366,6 +369,22 @@ public sealed class MatNoteSyncTests : IDisposable
         Assert.Equal(nameof(LibrarySettings.Name), Assert.Throws<BusinessException>(() => LibraryService.Add(" ", Path.Combine(_anna.Folder, "x"))).Field);
         Assert.Equal(nameof(LibrarySettings.NotesFolder), Assert.Throws<BusinessException>(() => LibraryService.Add("X", "relativ")).Field);
         Assert.Equal(nameof(LibrarySettings.NotesFolder), Assert.Throws<BusinessException>(() => LibraryService.Add("X", _anna.Notes)).Field);
+    }
+
+    [Fact]
+    public void A_new_library_is_offered_a_folder_named_after_it_that_no_one_uses()
+    {
+        _anna.Use();
+        Assert.Equal(Path.Combine(_anna.Folder, "ThixNote Arbeit"), LibraryService.SuggestFolder("  Arbeit "));
+        Assert.Equal(Path.Combine(_anna.Folder, "ThixNote A b"), LibraryService.SuggestFolder("A/b"));
+        Directory.CreateDirectory(Path.Combine(_anna.Folder, "ThixNote Arbeit"));
+        Assert.Equal(Path.Combine(_anna.Folder, "ThixNote Arbeit (2)"), LibraryService.SuggestFolder("Arbeit"));
+        LibraryService.Add("Arbeit 2", Path.Combine(_anna.Folder, "ThixNote Arbeit (2)"));
+        Assert.Equal(Path.Combine(_anna.Folder, "ThixNote Arbeit (3)"), LibraryService.SuggestFolder("Arbeit"));
+
+        Assert.True(NoteLibrary.IsInFolder(_anna.Notes, Path.Combine(_anna.Notes, "Ordner", "a.md")));
+        Assert.False(NoteLibrary.IsInFolder(_anna.Notes, _anna.Notes + " Arbeit" + Path.DirectorySeparatorChar + "a.md"));
+        Assert.False(NoteLibrary.IsInFolder(_anna.Notes, _anna.Notes));
     }
 
     /// <summary>One computer: its data folder (settings, index, state) and its notes folder.</summary>

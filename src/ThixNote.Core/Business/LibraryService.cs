@@ -69,6 +69,26 @@ public static class LibraryService
         return library;
     }
 
+    /// <summary>
+    /// The folder a new library gets unless the person chooses another: beside the default notes folder, named after the library ("ThixNote Arbeit"),
+    /// one that is not there yet and belongs to no library.
+    /// </summary>
+    public static string SuggestFolder(string name)
+    {
+        var parent = Path.GetDirectoryName(AppPaths.DefaultNotesFolder) ?? AppPaths.DefaultNotesFolder;
+        var invalid = Path.GetInvalidFileNameChars();
+        var clean = string.Join(' ', new string((name ?? string.Empty).Select(c => invalid.Contains(c) ? ' ' : c).ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries)).TrimEnd('.');
+        var stem = clean.Length == 0 ? AppInfo.ProductName : $"{AppInfo.ProductName} {clean}";
+        var taken = All().Select(FolderOf).ToList();
+        var candidate = Path.Combine(parent, stem);
+        for (var number = 2; Directory.Exists(candidate) || File.Exists(candidate) || taken.Any(folder => NoteLibrary.IsSamePath(folder, candidate)); number++)
+        {
+            candidate = Path.Combine(parent, $"{stem} ({number})");
+        }
+
+        return candidate;
+    }
+
     /// <summary>Opens another library: the sync of the open one stops, its folder and connection are kept with it, and the other one starts.</summary>
     public static void Open(string id)
     {
@@ -173,5 +193,6 @@ public static class LibraryService
     private static LibrarySettings Live(LibrarySettings library, AppSettings settings)
         => library with { NotesFolder = settings.NotesFolder is { Length: > 0 } folder ? folder : AppPaths.DefaultNotesFolder, Cloud = settings.Cloud };
 
-    private static string FolderOf(LibrarySettings library) => library.NotesFolder is { Length: > 0 } folder ? folder : AppPaths.DefaultNotesFolder;
+    /// <summary>The notes folder of a library (the one of before: the default notes folder).</summary>
+    public static string FolderOf(LibrarySettings library) => library.NotesFolder is { Length: > 0 } folder ? folder : AppPaths.DefaultNotesFolder;
 }

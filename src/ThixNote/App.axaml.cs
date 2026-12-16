@@ -172,7 +172,7 @@ public partial class App : Application
         {
             Ui.Post(() => MatNotification.Show("Mit der MatCloud verbunden",
                 $"ThixNote gleicht deine Notizen jetzt mit der MatCloud ab (Konto {account}, angemeldet von MatLauncher).",
-                onClick: () => App.Instance.ShowSettings(Pages.SettingsPage.CloudTab)));
+                onClick: () => App.Instance.ShowSettings(Pages.SettingsPage.ConnectionsTab)));
         }
     }
 

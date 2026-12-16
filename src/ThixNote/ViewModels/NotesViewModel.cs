@@ -181,6 +181,36 @@ public sealed partial class NotesViewModel : ObservableObject
         RefreshLibrary();
     }
 
+    /// <summary>
+    /// Opens another library (the title bar, Einstellungen › Verbindungen): every tab is saved, the tabs of the notes of the library left close – they
+    /// are no notes of the other one –, then the list shows the other library. A note opened from elsewhere keeps its tab.
+    /// </summary>
+    public void OpenLibrary(string id)
+    {
+        if (id == LibraryService.Active.Id)
+        {
+            return;
+        }
+
+        var folder = NotesFolder;
+        foreach (var document in Documents.Where(document => NoteLibrary.IsInFolder(folder, document.FilePath)).ToList())
+        {
+            RunGuarded(document.Close);
+            Documents.Remove(document);
+        }
+
+        foreach (var document in Documents)
+        {
+            document.Save();
+        }
+
+        ActiveDocument = Documents.FirstOrDefault();
+        LibraryService.Open(id);
+        RememberTabs();
+        SearchText = string.Empty;
+        ReloadNotesFolder();
+    }
+
     /// <summary>Another notes folder was chosen in the settings: the tabs stay, the list shows the new folder.</summary>
     public void ReloadNotesFolder()
     {

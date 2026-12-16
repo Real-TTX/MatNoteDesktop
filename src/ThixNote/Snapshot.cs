@@ -37,6 +37,7 @@ internal static class Snapshot
     private const string DataFolder = @"C:\Users\Anna\AppData\Local\ThixNote";
     private const string NotesFolder = @"C:\Users\Anna\Documents\ThixNote";
     private const string CloudUrl = "https://cloud.example.com";
+    private const string ServerUrl = "https://notes.example.com";
 
     private static readonly string[] Themes = ["light", "dark"];
 
@@ -44,7 +45,7 @@ internal static class Snapshot
     [
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
         "main-notes", "main-preview", "main-locked", "main-compact", "main-folded", "main-settings",
-        "main-settings-cloud-signin", "main-settings-cloud-code", "main-settings-cloud", "main-about",
+        "main-settings-connections-signin", "main-settings-connections-code", "main-settings-connections", "main-about",
         "dialog-password", "dialog-rename", "toast",
     ];
 
@@ -216,10 +217,9 @@ internal static class Snapshot
         window.ShowNotes();
         window.ShowSettings();
         var settings = window.PageHost.Content as Pages.SettingsPage ?? throw new InvalidOperationException("no settings page");
-        settings.NotesFolderRow.Description = NotesFolder;
         Settle(window);
         Save(window, folder, $"main-settings-{theme}.png", report);
-        RenderCloudTab(window, settings, folder, theme, report);
+        RenderConnectionsTab(window, settings, folder, theme, report);
 
         // The about page tells this machine's system and folders: the pictures show a typical installation instead.
         window.ShowAbout();
@@ -302,28 +302,50 @@ internal static class Snapshot
     }
 
     /// <summary>
-    /// Einstellungen › Cloud in its three states: the sign-in, the code that waits for the browser, and the connection. No
-    /// cloud and no browser: the code, the account and the state are fixed values; the settings forget them again.
+    /// Einstellungen › Verbindungen with three libraries (the open one on this computer, one on a server, one in MatCloud) in three states: the
+    /// sign-in at a server, the code that waits for the browser, and the open library connected. No server and no browser: the libraries, the code,
+    /// the account and the state are fixed values; the settings forget them again.
     /// </summary>
-    private static void RenderCloudTab(MainWindow window, Pages.SettingsPage settings, string folder, string theme, SnapshotReport report)
+    private static void RenderConnectionsTab(MainWindow window, Pages.SettingsPage settings, string folder, string theme, SnapshotReport report)
     {
-        settings.ShowTab(Pages.SettingsPage.CloudTab);
-        settings.ServerUrlBox.Text = CloudUrl;
+        SettingsService.UpdateLibraries(current => current with
+        {
+            ActiveLibraryId = LibraryService.MainId,
+            Libraries =
+            [
+                new LibrarySettings { Id = LibraryService.MainId, Name = "Notizen" },
+                new LibrarySettings
+                {
+                    Id = "work", Name = "Arbeit", NotesFolder = NotesFolder + " Arbeit",
+                    Cloud = new CloudSettings { ServerUrl = "https://notes.firma.example", UserName = "12", DisplayName = "Anna Berger", DeviceName = MachineName, DeviceId = 1, Kind = CloudKind.MatNote },
+                },
+                new LibrarySettings
+                {
+                    Id = "home", Name = "Privat", NotesFolder = NotesFolder + " Privat",
+                    Cloud = new CloudSettings { ServerUrl = CloudUrl, UserName = "anna", DisplayName = "Anna Berger", DeviceName = MachineName, DeviceId = 7 },
+                },
+            ],
+        });
+        window.RefreshLibrary();
+        settings.ShowTab(Pages.SettingsPage.ConnectionsTab);
+        settings.ChooseConnectionForSnapshot(CloudKind.MatNote);
+        settings.ServerUrlBox.Text = ServerUrl;
         settings.DeviceNameBox.Text = MachineName;
         Settle(window);
-        Save(window, folder, $"main-settings-cloud-signin-{theme}.png", report);
+        Save(window, folder, $"main-settings-connections-signin-{theme}.png", report);
 
-        settings.ShowLinkCodeForSnapshot("K7QF-M2XD", $"{CloudUrl}/Connect?code=K7QF-M2XD");
+        settings.ShowLinkCodeForSnapshot("K7QF-M2XD", $"{ServerUrl}/Account/Apps/Link?code=K7QF-M2XD", CloudKind.MatNote);
         Settle(window);
-        Save(window, folder, $"main-settings-cloud-code-{theme}.png", report);
+        Save(window, folder, $"main-settings-connections-code-{theme}.png", report);
         settings.ShowLinkCodeForSnapshot(null);
 
-        SettingsService.UpdateCloud(_ => new CloudSettings { ServerUrl = CloudUrl, UserName = "anna", DisplayName = "Anna Berger", DeviceName = MachineName, DeviceId = 7 });
+        SettingsService.UpdateCloud(_ => new CloudSettings { ServerUrl = ServerUrl, UserName = "3", DisplayName = "Anna Berger", DeviceName = MachineName, DeviceId = 1, Kind = CloudKind.MatNote });
         SyncService.ShowStatusForSnapshot(new SyncStatus(CloudState.Online, "Synchronisiert", Moment.AddMinutes(-1)));
         Settle(window);
-        Save(window, folder, $"main-settings-cloud-{theme}.png", report);
+        Save(window, folder, $"main-settings-connections-{theme}.png", report);
 
         ForgetCloud();
+        window.RefreshLibrary();
         settings.ShowLinkCodeForSnapshot(null);
         settings.ShowTab(Pages.SettingsPage.GeneralTab);
         Settle(window);
@@ -333,6 +355,7 @@ internal static class Snapshot
     {
         SyncService.ShowStatusForSnapshot(null);
         SettingsService.UpdateCloud(_ => new CloudSettings());
+        SettingsService.UpdateLibraries(current => current with { Libraries = [], ActiveLibraryId = null });
     }
 
     /// <summary>Pins clock, version and computer name and keeps the policies out.</summary>
@@ -341,9 +364,11 @@ internal static class Snapshot
         AppClock.Pin(Moment);
         AppInfo.Pin(Version, Channel, buildNumber: 0, MachineName);
         AccessPolicy.UsePolicyReaderForTests(_ => false);
+        Pages.SettingsPage.DisplayPathForSnapshot = path => NoteLibrary.IsSamePath(path, SettingsService.NotesFolder) ? NotesFolder : path;
         return new Restore(() =>
         {
             ForgetCloud();
+            Pages.SettingsPage.DisplayPathForSnapshot = null;
             AccessPolicy.UsePolicyReaderForTests(null);
             AppInfo.Pin(null);
             AppClock.Pin(null);

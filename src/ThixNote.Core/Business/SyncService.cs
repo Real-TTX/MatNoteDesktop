@@ -19,7 +19,6 @@ public enum CloudState
 /// <summary>What the cloud connection does right now (settings page, the foot of the menu).</summary>
 public sealed record SyncStatus(CloudState State, string Message, DateTimeOffset? LastSync = null);
 
-/// <summary>A started sign-in in the browser: the code to show and the address to open; <see cref="SyncService.FinishBrowserSignInAsync"/> waits for it.</summary>
 /// <summary>A sign-in at a MatNote server that waits for the browser: the code, the page that allows it.</summary>
 public sealed record ServerSignIn(string ServerUrl, string DeviceName, MatNoteDeviceStart Start)
 {
@@ -28,6 +27,7 @@ public sealed record ServerSignIn(string ServerUrl, string DeviceName, MatNoteDe
     public string VerificationUrl => Start.VerificationUrl;
 }
 
+/// <summary>A started sign-in in the browser: the code to show and the address to open; <see cref="SyncService.FinishBrowserSignInAsync"/> waits for it.</summary>
 public sealed record BrowserSignIn(string ServerUrl, string DeviceName, DeviceLinkStart Link)
 {
     public string Code => Link.Code;
@@ -351,7 +351,7 @@ public static class SyncService
     {
         if (string.IsNullOrWhiteSpace(serverUrl))
         {
-            throw new BusinessException("Bitte die Adresse der Cloud angeben.", nameof(CloudSettings.ServerUrl));
+            throw new BusinessException("Bitte die Adresse angeben.", nameof(CloudSettings.ServerUrl));
         }
 
         try
@@ -780,7 +780,7 @@ public static class SyncService
             TokenStore.Delete(AccountKey(cloud));
         }
 
-        SettingsService.UpdateCloud(current => new CloudSettings { ServerUrl = current.ServerUrl, UserName = current.UserName, DeviceName = current.DeviceName });
+        SettingsService.UpdateCloud(current => new CloudSettings { ServerUrl = current.ServerUrl, UserName = current.UserName, DeviceName = current.DeviceName, Kind = current.Kind });
     }
 
     private static string? ReadToken(CloudSettings cloud) =>
