@@ -64,7 +64,10 @@ public static class SettingsService
     /// <summary>The modes of the main window that are remembered (MatDesktop's MatWindowMode): never minimised.</summary>
     private static readonly HashSet<string> WindowModes = new(StringComparer.Ordinal) { "Normal", "Maximized", "FullScreen" };
 
-    /// <summary>Things the app remembers by itself (window place, size and mode, tabs, favourites, folded menu, compact view, zoom): no configuration lock.</summary>
+    /// <summary>
+    /// Things the app remembers by itself (window place, size and mode, tabs, favourites, folded menu, compact view, zoom, "Verlinkte Notizen einblenden",
+    /// the values of parameters): no configuration lock.
+    /// </summary>
     public static AppSettings Remember(Func<AppSettings, AppSettings> change)
     {
         var current = SettingsStore.Read();
@@ -84,6 +87,8 @@ public static class SettingsService
             ActiveFile = next.ActiveFile,
             EditorZoom = Math.Clamp(next.EditorZoom, MinZoom, MaxZoom),
             WordWrap = next.WordWrap,
+            ShowLinkedNotes = next.ShowLinkedNotes,
+            ParameterValues = next.ParameterValues,
         });
     }
 

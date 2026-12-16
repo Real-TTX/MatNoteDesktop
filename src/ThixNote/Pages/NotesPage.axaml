@@ -46,6 +46,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <mat:MatIcon Icon="globe" Size="14" Foreground="{DynamicResource Mat.TextMuted}" IsVisible="{Binding IsOther}" ToolTip.Tip="Öffnet im Browser" />
                     <mat:MatIcon Icon="lock" Size="14" Foreground="{DynamicResource Mat.TextMuted}" IsVisible="{Binding IsEncrypted}" />
                     <mat:MatIcon Icon="star" Size="14" IsFilled="True" Foreground="{DynamicResource Mat.AccentText}" IsVisible="{Binding IsFavorite}" />
                   </StackPanel>
@@ -63,7 +64,7 @@
     </Border>
 
     <!-- ===== The editor ===== -->
-    <Grid x:Name="EditorColumn" Grid.Column="1" RowDefinitions="Auto,*,Auto" Background="{DynamicResource Mat.Surface}">
+    <Grid x:Name="EditorColumn" Grid.Column="1" RowDefinitions="Auto,*,Auto,Auto" Background="{DynamicResource Mat.Surface}">
 
       <!-- the formatting bar: right below the tabs of the title bar, across the editor, never part of the text -->
       <Border x:Name="FormatBar" Classes="bar" BorderThickness="0,0,0,1" Padding="8,4">
@@ -123,6 +124,11 @@
                 </Button>
               </StackPanel>
             </StackPanel>
+            <!-- "Notiz verlinken": a library on a MatNote server (FitFormatBar shows it); Markdown and plain text alike ([Title](note:ID), as MatNote writes it) -->
+            <Button x:Name="NoteLinkButton" Classes="format" Theme="{StaticResource MatButton.Ghost}" Click="OnNoteLinkClick" AutomationProperties.Name="Notiz verlinken"
+                    IsVisible="False" IsEnabled="{Binding ActiveDocument.ShowTextEditor, FallbackValue=False}">
+              <mat:MatIcon Icon="file-text" Size="16" />
+            </Button>
           </StackPanel>
 
           <!-- what acts on the note -->
@@ -133,6 +139,10 @@
                 <controls:IconLabel x:Name="PreviewLabel" Icon="eye" Text="Vorschau" IsVisible="{Binding !ActiveDocument.IsPreview, FallbackValue=True}" />
                 <controls:IconLabel x:Name="EditLabel" Icon="edit" Text="Bearbeiten" IsVisible="{Binding ActiveDocument.IsPreview, FallbackValue=False}" />
               </Panel>
+            </Button>
+            <Button x:Name="CopyButton" Classes="format" Theme="{StaticResource MatButton.Ghost}" Command="{Binding CopyActiveDocumentCommand}" AutomationProperties.Name="Kopieren"
+                    IsVisible="{Binding !ShowEmptyState}" IsEnabled="{Binding !ActiveDocument.IsLocked, FallbackValue=False}">
+              <mat:MatIcon Icon="copy" Size="16" />
             </Button>
             <Button x:Name="ShareButton" Classes="format" Theme="{StaticResource MatButton.Ghost}" Click="OnShareNoteClick" AutomationProperties.Name="Freigeben"
                     ToolTip.Tip="Freigeben" IsVisible="{Binding ShowShareNote}">
@@ -165,6 +175,11 @@
                     <MenuItem Header="Als Markdown (.md) …" Command="{Binding ExportCommand}" CommandParameter="Markdown" />
                     <MenuItem Header="Als HTML (.html) …" Command="{Binding ExportCommand}" CommandParameter="Html" />
                     <MenuItem Header="Als Text (.txt) …" Command="{Binding ExportCommand}" CommandParameter="PlainText" />
+                  </MenuItem>
+                  <MenuItem x:Name="LinkedNotesItem" Header="Verlinkte Notizen einblenden" Command="{Binding ToggleLinkedNotesCommand}" IsVisible="{Binding CanLink}">
+                    <MenuItem.Icon>
+                      <mat:MatIcon Icon="check" Size="14" IsVisible="{Binding ShowLinkedNotes}" />
+                    </MenuItem.Icon>
                   </MenuItem>
                   <Separator />
                   <MenuItem x:Name="CompactModeItem" Header="Kompaktansicht" Command="{Binding ToggleCompactModeCommand}">
@@ -275,8 +290,13 @@
         </md:MarkdownScrollViewer>
       </Border>
 
+      <!-- the notes this one links to ([Title](note:ID)): a click opens one – its tab, or MatNote's page in the browser (NotesPage.RefreshLinks) -->
+      <Border Grid.Row="2" x:Name="LinksBar" Classes="bar" BorderThickness="0,1,0,0" Padding="12,5" IsVisible="False">
+        <WrapPanel x:Name="LinksPanel" Orientation="Horizontal" />
+      </Border>
+
       <!-- the status bar: what Notepad shows -->
-      <Border Grid.Row="2" x:Name="StatusBar" Classes="bar status" BorderThickness="0,1,0,0" Padding="16,0" Height="30" Background="{DynamicResource Mat.Surface2}"
+      <Border Grid.Row="3" x:Name="StatusBar" Classes="bar status" BorderThickness="0,1,0,0" Padding="16,0" Height="30" Background="{DynamicResource Mat.Surface2}"
               IsVisible="{Binding !ShowEmptyState}">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock x:Name="StatusText" Text="{Binding ActiveDocument.StatusText}" TextTrimming="CharacterEllipsis" />

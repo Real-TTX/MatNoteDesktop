@@ -9,6 +9,7 @@ using MatDesktop;
 using ThixNote.Core.Business;
 using ThixNote.Core.Infrastructure;
 using ThixNote.Core.Models;
+using ThixNote.Dialogs;
 using ThixNote.ViewModels;
 
 [assembly: AvaloniaTestApplication(typeof(ThixNote.Tests.UiTestApp))]
@@ -779,6 +780,156 @@ public sealed class UiTests
         Assert.Equal("Link erstellt und kopiert.", dialog.Message.Text);
 
         dialog.Close();
+        window.IsExiting = true;
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Links_to_notes_are_made_with_double_brackets_and_open_their_note_here_or_in_the_browser()
+    {
+        using var data = new TestData();
+        var server = new FakeMatNote();
+        using var connection = ConnectToServer(server);
+        var stil = NoteLibrary.CreateNote(data.NotesFolder, "Stil", "Kurz und klar.");
+        var review = NoteLibrary.CreateNote(data.NotesFolder, "Code-Review", "Siehe ");
+        var bericht = server.AddNote("Bericht", "richtext", "<p>reich</p>");
+        Task.Run(() => SyncService.SyncOnceAsync()).GetAwaiter().GetResult();
+        var stilId = server.Find("Stil").Id;
+        var opened = new List<string>();
+        Ui.OpenExternalForTests = opened.Add;
+        var window = new MainWindow { Width = 1180, Height = 760 };
+        try
+        {
+            window.Show();
+            var notes = window.Notes;
+            notes.ViewModel.OpenFiles([review]);
+            Settle(window);
+            Assert.True(notes.NoteLinkButton.IsVisible);
+            Assert.True(notes.LinkedNotesItem.IsVisible);
+            Assert.False(notes.LinksBar.IsVisible);
+
+            // the note of another type stands in the list and opens in the browser
+            var row = Assert.Single(notes.ViewModel.LibraryItems, item => item.IsOther);
+            Assert.Equal(("Bericht", "Rich Text · öffnet im Browser"), (row.Title, row.PreviewText));
+            notes.ViewModel.SelectedLibraryItem = row;
+            Assert.Equal([$"https://notes.example.test/Notes/View?id={bericht.Id}"], opened);
+            Assert.Equal(review, notes.ViewModel.ActiveDocument!.FilePath);
+
+            // [[ in the text: "Notiz verlinken", the search, Enter – the [[ gives way to the link
+            notes.EditorBox.Focus();
+            notes.EditorBox.CaretIndex = notes.EditorBox.Text!.Length;
+            window.KeyTextInput("[");
+            window.KeyTextInput("[");
+            NoteLinkDialog? dialog = null;
+            WaitUntil(window, () => (dialog = window.OwnedWindows.OfType<NoteLinkDialog>().FirstOrDefault()) is { SearchBox.IsFocused: true });
+            Assert.Equal(["Bericht", "Stil"], dialog!.Shown.Select(c => c.Title));
+            dialog.KeyTextInput("sti");
+            WaitUntil(window, () => dialog.Shown.Count == 1);
+            dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            WaitUntil(window, () => !dialog.IsVisible);
+            Assert.Equal($"Siehe [Stil](note:{stilId}) ", notes.EditorBox.Text);
+
+            // the links under the text open their note as a tab
+            WaitUntil(window, () => notes.LinksBar.IsVisible);
+            var chip = Assert.Single(notes.LinkButtons);
+            Click(chip);
+            Settle(window);
+            Assert.Equal(Path.GetFullPath(stil), notes.ViewModel.ActiveDocument!.FilePath);
+
+            // Ctrl+click on a link in the text follows it; a click alone only puts the caret there
+            notes.ViewModel.OpenFiles([review]);
+            notes.ViewModel.ActiveDocument!.Text = $"[Stil](note:{stilId}) steht vorn.";
+            Settle(window);
+            var onLink = notes.EditorBox.TranslatePoint(new Point(notes.EditorBox.Padding.Left + 20, notes.EditorBox.Padding.Top + 8), window)!.Value;
+            window.MouseDown(onLink, MouseButton.Left, RawInputModifiers.None);
+            window.MouseUp(onLink, MouseButton.Left, RawInputModifiers.None);
+            Settle(window);
+            Assert.Equal(review, notes.ViewModel.ActiveDocument!.FilePath);
+            window.MouseDown(onLink, MouseButton.Left, RawInputModifiers.Control);
+            window.MouseUp(onLink, MouseButton.Left, RawInputModifiers.Control);
+            Settle(window);
+            Assert.Equal(Path.GetFullPath(stil), notes.ViewModel.ActiveDocument!.FilePath);
+
+            // in the preview: a click on a link to a note opens it, one to a note of another type MatNote's page
+            notes.ViewModel.OpenFiles([review]);
+            notes.ViewModel.ActiveDocument!.Text = $"Siehe [Stil](note:{stilId}) und [Bericht](note:{bericht.Id}).";
+            notes.ViewModel.ActiveDocument.Save();
+            notes.ViewModel.ActiveDocument.TogglePreviewCommand.Execute(null);
+            Settle(window);
+            notes.Preview.Engine.HyperlinkCommand!.Execute($"note:{bericht.Id}");
+            Assert.Equal($"https://notes.example.test/Notes/View?id={bericht.Id}", opened[^1]);
+            notes.Preview.Engine.HyperlinkCommand.Execute($"note:{stilId}");
+            Settle(window);
+            Assert.Equal(Path.GetFullPath(stil), notes.ViewModel.ActiveDocument!.FilePath);
+
+            // "Verlinkte Notizen einblenden": the preview has the linked note in its text
+            notes.ViewModel.OpenFiles([review]);
+            notes.ViewModel.ToggleLinkedNotesCommand.Execute(null);
+            Assert.True(SettingsService.Get().ShowLinkedNotes);
+            Assert.Contains("# Stil\n\nKurz und klar.", notes.ViewModel.ActiveDocument!.PreviewText, StringComparison.Ordinal);
+
+            // and so has a copy, every link its title alone
+            string? copied = null;
+            notes.ViewModel.CopyText = text =>
+            {
+                copied = text;
+                return Task.CompletedTask;
+            };
+            window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+            WaitUntil(window, () => copied is not null);
+            Assert.StartsWith("Siehe Stil und Bericht.", copied, StringComparison.Ordinal);
+            Assert.Contains("# Stil\n\nKurz und klar.", copied, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Ui.OpenExternalForTests = null;
+            window.IsExiting = true;
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Copying_a_note_with_parameters_asks_for_their_values_first()
+    {
+        using var data = new TestData();
+        var note = NoteLibrary.CreateNote(data.NotesFolder, "Übersetzen", "Übersetze {{text}} nach {{sprache|Englisch}}.");
+        var window = new MainWindow { Width = 1180, Height = 760 };
+        window.Show();
+        var notes = window.Notes;
+        notes.ViewModel.OpenFiles([note]);
+        Settle(window);
+        Assert.False(notes.NoteLinkButton.IsVisible);
+        var copied = new List<string>();
+        notes.ViewModel.CopyText = text =>
+        {
+            copied.Add(text);
+            return Task.CompletedTask;
+        };
+
+        notes.ViewModel.CopyActiveDocumentCommand.Execute(null);
+        ParametersDialog? dialog = null;
+        WaitUntil(window, () => (dialog = window.OwnedWindows.OfType<ParametersDialog>().FirstOrDefault()) is not null);
+        Assert.Equal(["", "Englisch"], dialog!.Boxes.Select(b => b.Text));
+        dialog.Boxes[0].Text = "Hallo Welt";
+        dialog.Take();
+        WaitUntil(window, () => copied.Count == 1);
+        Assert.Equal("Übersetze Hallo Welt nach Englisch.", copied[0]);
+        Assert.Equal("Mit deinen Werten in die Zwischenablage kopiert", notes.ViewModel.ActiveDocument!.StatusText);
+
+        // the values typed last are offered again; cancelled, nothing is copied
+        notes.ViewModel.CopyActiveDocumentCommand.Execute(null);
+        WaitUntil(window, () => (dialog = window.OwnedWindows.OfType<ParametersDialog>().FirstOrDefault(d => d.IsVisible)) is not null);
+        Assert.Equal(["Hallo Welt", "Englisch"], dialog!.Boxes.Select(b => b.Text));
+        dialog.Close();
+        Settle(window);
+        Assert.Single(copied);
+
+        // a note without parameters is copied at once
+        notes.ViewModel.ActiveDocument!.Text = "Einfach so";
+        notes.ViewModel.CopyActiveDocumentCommand.Execute(null);
+        WaitUntil(window, () => copied.Count == 2);
+        Assert.Equal("Einfach so", copied[1]);
+
         window.IsExiting = true;
         window.Close();
     }

@@ -7,7 +7,10 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using CommunityToolkit.Mvvm.Input;
 using MatDesktop;
+using ThixNote.Controls;
+using ThixNote.Core.Business;
 using ThixNote.ViewModels;
 
 namespace ThixNote.Pages;
@@ -22,6 +25,8 @@ public partial class NotesPage : UserControl
     public const double ListWidth = 340;
 
     private DocumentViewModel? _document;
+    private string _shownLinks = string.Empty;
+    private bool _isPickingLink;
 
     public NotesPage()
         : this(new NotesViewModel())
@@ -44,6 +49,8 @@ public partial class NotesPage : UserControl
         ToolTip.SetTip(ItalicButton, $"Kursiv ({Ui.Shortcut("I")})");
         ToolTip.SetTip(PreviewButton, $"Vorschau / Bearbeiten ({Ui.Shortcut("E")})");
         ToolTip.SetTip(FavoriteButton, $"Favorit ({Ui.Shortcut("D")})");
+        ToolTip.SetTip(NoteLinkButton, "Notiz verlinken ([[ im Text)");
+        ToolTip.SetTip(CopyButton, $"Kopieren ({Ui.Shortcut("C", shift: true)})");
         RenameItem.InputGesture = new KeyGesture(Key.F2);
         SaveItem.InputGesture = Gesture(Key.S);
         OpenItem.InputGesture = Gesture(Key.O);
@@ -64,6 +71,9 @@ public partial class NotesPage : UserControl
                 _document?.SetCaret(Editor.CaretIndex);
             }
         };
+        Editor.AddHandler(TextInputEvent, OnEditorTextInput, RoutingStrategies.Bubble, handledEventsToo: true);
+        Editor.AddHandler(PointerReleasedEvent, OnEditorPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        Preview.Engine.HyperlinkCommand = new RelayCommand<object?>(OnPreviewLink);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
         ApplyWordWrap();
@@ -93,6 +103,50 @@ public partial class NotesPage : UserControl
 
     /// <summary>The search field above the list (Ctrl/Cmd+F).</summary>
     public TextBox SearchBox => ListSearch;
+
+    /// <summary>"Notiz verlinken": the note chosen for the search typed (and the note that gets the link), or null (MainWindow shows NoteLinkDialog).</summary>
+    public Func<string?, string?, Task<NoteLinkCandidate?>>? PickNoteLink { get; set; }
+
+    /// <summary>The links under the text (tests).</summary>
+    internal IReadOnlyList<Button> LinkButtons => LinksPanel.Children.OfType<Button>().ToList();
+
+    /// <summary>
+    /// "Notiz verlinken" (the button, or <c>[[</c> typed): the chosen note goes in at the caret as <c>[Title](note:ID)</c>; with <paramref name="replaceBefore"/> the
+    /// characters before the caret (the <c>[[</c>) give way to it. Cancelled, the text stays as it is.
+    /// </summary>
+    public async Task LinkNoteAsync(int replaceBefore = 0)
+    {
+        var document = ViewModel.ActiveDocument;
+        if (document is not { ShowTextEditor: true } || !ViewModel.CanLink || PickNoteLink is null || _isPickingLink)
+        {
+            return;
+        }
+
+        var caret = Math.Clamp(Editor.CaretIndex, 0, Editor.Text?.Length ?? 0);
+        _isPickingLink = true;
+        NoteLinkCandidate? choice;
+        try
+        {
+            choice = await PickNoteLink(null, document.FilePath);
+        }
+        finally
+        {
+            _isPickingLink = false;
+        }
+
+        var text = Editor.Text ?? string.Empty;
+        if (choice is null || !ReferenceEquals(document, ViewModel.ActiveDocument) || caret > text.Length)
+        {
+            Editor.Focus();
+            return;
+        }
+
+        var start = Math.Max(0, caret - replaceBefore);
+        var token = NoteLinks.TokenOf(choice.Id, choice.Title) + " ";
+        Editor.Text = text[..start] + token + text[caret..];
+        Editor.CaretIndex = start + token.Length;
+        Editor.Focus();
+    }
 
     /// <summary>
     /// Wide: the list beside the editor. Compact (the compact view or a narrow window, Notepad): the list over the editor.
@@ -185,6 +239,10 @@ public partial class NotesPage : UserControl
             case nameof(NotesViewModel.WordWrap):
                 ApplyWordWrap();
                 break;
+            case nameof(NotesViewModel.CanLink):
+                RefreshLinks();
+                FitFormatBar(FormatBar.Bounds.Width);
+                break;
         }
     }
 
@@ -201,6 +259,8 @@ public partial class NotesPage : UserControl
             document.PropertyChanged += OnDocumentPropertyChanged;
             Dispatcher.UIThread.Post(() => document.SetCaret(Editor.CaretIndex), DispatcherPriority.Background);
         }
+
+        RefreshLinks();
     }
 
     private void OnDocumentPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -209,6 +269,98 @@ public partial class NotesPage : UserControl
         if (e.PropertyName == nameof(DocumentViewModel.IsLocked))
         {
             FocusEditor();
+        }
+
+        if (e.PropertyName is nameof(DocumentViewModel.Text) or nameof(DocumentViewModel.IsLocked))
+        {
+            RefreshLinks();
+        }
+    }
+
+    /// <summary>The notes the open one links to, under the text (a library on a MatNote server): drawn anew only when the links changed.</summary>
+    private void RefreshLinks()
+    {
+        var document = ViewModel.ActiveDocument;
+        var links = ViewModel.CanLink && document is { IsLocked: false }
+            ? NoteLinks.Find(document.Text).GroupBy(link => link.Id).Select(group => group.First()).ToList()
+            : [];
+        var signature = string.Join('\n', links.Select(link => $"{link.Id}\t{link.Title}"));
+        LinksBar.IsVisible = links.Count > 0;
+        if (signature == _shownLinks)
+        {
+            return;
+        }
+
+        _shownLinks = signature;
+        LinksPanel.Children.Clear();
+        if (links.Count == 0)
+        {
+            return;
+        }
+
+        var caption = new TextBlock { Text = "Verlinkt:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0), Theme = Ui.Theme("MatText.Muted") };
+        LinksPanel.Children.Add(caption);
+        foreach (var link in links)
+        {
+            var title = link.Title.Length > 0 ? link.Title : $"Notiz {link.Id}";
+            var button = new Button
+            {
+                Theme = Ui.Theme("MatButton.Ghost"),
+                Content = new IconLabel { Icon = "file-text", Text = title },
+                Padding = new Thickness(8, 3),
+                Margin = new Thickness(0, 0, 4, 0),
+                Tag = link.Id,
+            };
+            ToolTip.SetTip(button, $"„{title}“ öffnen");
+            Avalonia.Automation.AutomationProperties.SetName(button, $"Verlinkte Notiz {title} öffnen");
+            var id = link.Id;
+            button.Click += (_, _) => ViewModel.OpenLink(id);
+            LinksPanel.Children.Add(button);
+        }
+    }
+
+    /// <summary><c>[[</c> typed in a library on a MatNote server: "Notiz verlinken", the <c>[[</c> gives way to the link (MatNote's editor does the same).</summary>
+    private void OnEditorTextInput(object? sender, TextInputEventArgs e)
+    {
+        if (e.Text != "[" || !ViewModel.CanLink)
+        {
+            return;
+        }
+
+        var text = Editor.Text ?? string.Empty;
+        var caret = Math.Min(Editor.CaretIndex, text.Length);
+        if (caret >= 2 && text[caret - 1] == '[' && text[caret - 2] == '[' && (caret < 3 || text[caret - 3] != '['))
+        {
+            Dispatcher.UIThread.Post(() => _ = LinkNoteAsync(replaceBefore: 2));
+        }
+    }
+
+    /// <summary>Ctrl/Cmd+click on a link to a note in the text follows it.</summary>
+    private void OnEditorPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        var command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+        if (e.InitialPressMouseButton != MouseButton.Left || !e.KeyModifiers.HasFlag(command) || NoteLinks.At(Editor.Text, Editor.CaretIndex) is not { } link)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        ViewModel.OpenLink(link.Id);
+    }
+
+    /// <summary>A link clicked in the preview: a note (<c>note:42</c>) opens here or in the browser, a web address in the browser.</summary>
+    private void OnPreviewLink(object? parameter)
+    {
+        var url = parameter?.ToString()?.Trim() ?? string.Empty;
+        if (url.StartsWith("note:", StringComparison.OrdinalIgnoreCase)
+            && long.TryParse(url.AsSpan(5), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id))
+        {
+            ViewModel.OpenLink(id);
+        }
+        else if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                 || url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+        {
+            Ui.OpenExternal(url);
         }
     }
 
@@ -221,14 +373,16 @@ public partial class NotesPage : UserControl
 
     /// <summary>
     /// A narrow editor (the list and the menu beside it, a small window) keeps its bar on one line: first the preview button
-    /// loses its word, then link and code, the lists and strike-through go – B, I and the headings always stay.
+    /// loses its word, then link and code, "Notiz verlinken" (<c>[[</c> still works), the lists and strike-through go – B, I and the headings always stay.
     /// </summary>
     private void FitFormatBar(double width)
     {
-        PreviewLabel.IsTextVisible = EditLabel.IsTextVisible = width >= 640;
-        InsertGroup.IsVisible = InsertDivider.IsVisible = width >= 540;
-        ListsGroup.IsVisible = ListsDivider.IsVisible = width >= 440;
-        StrikeButton.IsVisible = width >= 400;
+        var linkRoom = ViewModel.CanLink ? 34 : 0;
+        PreviewLabel.IsTextVisible = EditLabel.IsTextVisible = width >= 700 + linkRoom;
+        InsertGroup.IsVisible = InsertDivider.IsVisible = width >= 580 + linkRoom;
+        NoteLinkButton.IsVisible = ViewModel.CanLink && width >= 540;
+        ListsGroup.IsVisible = ListsDivider.IsVisible = width >= 480 + linkRoom;
+        StrikeButton.IsVisible = width >= 430;
     }
 
     private void ApplyWordWrap() => Editor.TextWrapping = ViewModel.WordWrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
@@ -274,5 +428,6 @@ public partial class NotesPage : UserControl
     private void OnNumberedClick(object? sender, RoutedEventArgs e) => PrefixLine("1. ");
     private void OnTaskClick(object? sender, RoutedEventArgs e) => PrefixLine("- [ ] ");
     private void OnLinkClick(object? sender, RoutedEventArgs e) => WrapSelection("[", "](https://)");
+    private void OnNoteLinkClick(object? sender, RoutedEventArgs e) => _ = LinkNoteAsync();
     private void OnCodeClick(object? sender, RoutedEventArgs e) => WrapSelection("`", "`");
 }

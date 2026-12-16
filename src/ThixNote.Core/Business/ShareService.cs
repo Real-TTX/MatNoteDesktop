@@ -315,7 +315,8 @@ public static class ShareService
         }
     }
 
-    private static MatNoteState? State()
+    /// <summary>The transport's state of the open library (ids and paths, never a text), or null when it belongs to another account.</summary>
+    internal static MatNoteState? State()
     {
         var file = LibraryService.TransportStateFile;
         var state = MatNoteState.Load(file);

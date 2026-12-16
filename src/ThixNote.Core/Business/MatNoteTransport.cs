@@ -12,7 +12,8 @@ namespace ThixNote.Core.Business;
 /// of <c>notes</c> with <c>{path, content}</c> or <c>{path, bytes}</c>, its path the folder path and the title made a file name; a folder is an item of
 /// <c>folders</c> keyed by its path. The key of a note is the one NoteSync gave it, mapped to MatNote's id in <see cref="MatNoteState"/> (a note first
 /// seen from the server: <c>n&lt;id&gt;</c>; MatCloud's old keys come from <c>legacy-ids</c>). A refused change (409) answers with MatNote's note as the
-/// state of the server, which NoteSync applies (its conflict copy). Notes of other types (rich text, Word, …) are not files: they never come down.
+/// state of the server, which NoteSync applies (its conflict copy). Notes of other types (rich text, Word, …) are not files: they never come down; the
+/// state keeps their title, type and folder (<see cref="MatNoteState.Others"/>), so that the list shows them and opens them in the browser (D2, 5c.4).
 /// </summary>
 internal sealed class MatNoteTransport(MatNoteClient client, string stateFile, string account) : ISyncTransport
 {
@@ -27,6 +28,13 @@ internal sealed class MatNoteTransport(MatNoteClient client, string stateFile, s
         {
             await TakeLegacyIdsAsync(cancellationToken);
         }
+
+        if (since > 0 && !_state.OthersKnown)
+        {
+            await TakeOtherNotesAsync(cancellationToken);
+        }
+
+        _state.OthersKnown = true;
 
         var changes = await client.ChangesAsync(since > 0 ? since.ToString(CultureInfo.InvariantCulture) : null, cancellationToken);
         var items = new List<SyncItemDto>();
@@ -82,7 +90,9 @@ internal sealed class MatNoteTransport(MatNoteClient client, string stateFile, s
             {
                 // a note that is no file any more (its type changed): it leaves this folder
                 items.Add(Tombstone(KeyOf(note.Id), Revision(note.Revision)));
+                var other = _state.Others[note.Id];
                 _state.Forget(note.Id);
+                _state.Others[note.Id] = other;
             }
         }
 
@@ -135,8 +145,11 @@ internal sealed class MatNoteTransport(MatNoteClient client, string stateFile, s
         };
         if (extension is null)
         {
+            _state.Others[note.Id] = new MatNoteState.OtherEntry(note.Title, note.Type, note.FolderId, note.Revision);
             return null;
         }
+
+        _state.Others.Remove(note.Id);
 
         // MatNote makes a protected note plain only when the person removes the protection on purpose (a plain text over it is refused): the first plain
         // state of a note this computer has as .txts carries the marker of that removal, as MatCloud's module gives it (CLAUDE.md, "A protected note …")
@@ -195,6 +208,34 @@ internal sealed class MatNoteTransport(MatNoteClient client, string stateFile, s
         }
 
         _state.LegacyDone = true;
+    }
+
+    /// <summary>
+    /// A library synced before the notes of other types were kept (5c.4): the whole feed once, for those notes alone – the files are as they are.
+    /// </summary>
+    private async Task TakeOtherNotesAsync(CancellationToken cancellationToken)
+    {
+        string? since = null;
+        for (var page = 0; page < 1000; page++)
+        {
+            var changes = await client.ChangesAsync(since, cancellationToken);
+            foreach (var note in changes.Notes.Where(n => n.Type is not ("markdown" or "text" or "protected")))
+            {
+                _state.Others[note.Id] = new MatNoteState.OtherEntry(note.Title, note.Type, note.FolderId, note.Revision);
+            }
+
+            foreach (var id in changes.DeletedNotes)
+            {
+                _state.Others.Remove(id);
+            }
+
+            if (!changes.More || changes.Revision == since)
+            {
+                break;
+            }
+
+            since = changes.Revision;
+        }
     }
 
     // ---- up ----
@@ -375,6 +416,9 @@ internal sealed class MatNoteState
 
     public sealed record FolderEntry(long? ParentId, string Name);
 
+    /// <summary>A note of another type (rich text, Word, Excel, PDF, a file): no file here, listed and opened in the browser.</summary>
+    public sealed record OtherEntry(string Title, string Type, long? FolderId, string Revision);
+
     /// <summary>The account the state belongs to (another one starts afresh, as NoteSync's index does).</summary>
     public string Account { get; set; } = string.Empty;
 
@@ -389,6 +433,12 @@ internal sealed class MatNoteState
     public Dictionary<long, string> Revisions { get; set; } = [];
 
     public Dictionary<long, FolderEntry> Folders { get; set; } = [];
+
+    /// <summary>The notes of other types by MatNote's id: their title, type, folder and revision – never a text.</summary>
+    public Dictionary<long, OtherEntry> Others { get; set; } = [];
+
+    /// <summary>The notes of other types were taken from the whole feed once (a library synced before they were kept had none).</summary>
+    public bool OthersKnown { get; set; }
 
     /// <summary>The old keys of MatCloud's general sync were asked for once.</summary>
     public bool LegacyDone { get; set; }
@@ -433,6 +483,7 @@ internal sealed class MatNoteState
 
     public void Forget(long id)
     {
+        Others.Remove(id);
         Paths.Remove(id);
         NoteFolders.Remove(id);
         Revisions.Remove(id);

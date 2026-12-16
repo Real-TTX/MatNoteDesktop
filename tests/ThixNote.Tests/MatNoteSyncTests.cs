@@ -486,6 +486,94 @@ public sealed class MatNoteSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task Links_lead_to_the_note_files_here_or_to_the_browser_and_bring_the_linked_notes_into_the_text()
+    {
+        await _anna.ConnectAsync();
+        var stil = NoteLibrary.CreateNote(_anna.Notes, "Stil", "Kurz und klar.");
+        var prompts = NoteLibrary.CreateFolder(_anna.Notes, "Prompts");
+        var review = NoteLibrary.CreateNote(prompts, "Code-Review", "x");
+        var bericht = _server.AddNote("Bericht", "richtext", "<p>reich</p>", _server.AddFolder("Archiv").Id);
+        await _anna.SyncAsync();
+        var stilId = _server.Find("Stil").Id;
+        var waiting = NoteLibrary.CreateNote(_anna.Notes, "Noch nicht oben", "y");
+
+        Assert.True(NoteLinks.IsAvailable);
+        Assert.Equal($"[Stil](note:{stilId})", NoteLinks.TokenFor(stil));
+        Assert.Throws<BusinessException>(() => NoteLinks.TokenFor(waiting));
+
+        // a note file here opens as a tab, any other note (another type, one somebody shares, one unknown) in MatNote's page
+        Assert.Equal(Path.GetFullPath(stil), Path.GetFullPath(NoteLinks.Resolve(stilId).LocalPath!));
+        Assert.Equal($"{Server}/Notes/View?id={bericht.Id}", NoteLinks.Resolve(bericht.Id).BrowserUrl);
+        Assert.Equal($"{Server}/Notes/View?id=999", NoteLinks.Resolve(999).BrowserUrl);
+
+        // "Notiz verlinken" offers the notes the server has – never the note that gets the link, never one not synced yet
+        var all = NoteLinks.Candidates(null, review);
+        Assert.Equal(["Bericht", "Stil"], all.Select(c => c.Title));
+        Assert.Equal(("Archiv", true), (all[0].Folder, all[0].OpensInBrowser));
+        Assert.Equal(["Code-Review"], NoteLinks.Candidates("code").Select(c => c.Title));
+        Assert.Equal("Prompts", NoteLinks.Candidates("code")[0].Folder);
+
+        // the list shows the note of another type, in its folder
+        var other = Assert.Single(NoteLinks.OtherNotes());
+        Assert.Equal((bericht.Id, "Bericht", "Rich Text", "Archiv"), (other.Id, other.Title, other.TypeText, other.Folder));
+
+        // "Verlinkte Notizen einblenden" and "Kopieren": the linked note after the paragraph; a copy has the titles, never a link
+        var text = $"Prüfe mit {NoteLinks.TokenOf(stilId, "Stil")} und {NoteLinks.TokenOf(bericht.Id, "Bericht")}.\n\nSprache: {{{{sprache|Deutsch}}}}";
+        NoteContent.Write(review, text);
+        Assert.Equal(
+            $"Prüfe mit [Stil](note:{stilId}) und [Bericht](note:{bericht.Id}).\n\n---\n\n# Stil\n\nKurz und klar.\n\n---\n\nSprache: {{{{sprache|Deutsch}}}}",
+            NoteLinks.ExpandInLibrary(review, text, isPlainText: false));
+        Assert.Equal("Prüfe mit Stil und Bericht.\n\nSprache: {{sprache|Deutsch}}", NoteLinks.ForCopy(review, text, false, withLinkedNotes: false));
+        Assert.Contains("# Stil\n\nKurz und klar.", NoteLinks.ForCopy(review, text, false, withLinkedNotes: true), StringComparison.Ordinal);
+
+        // a note that links to itself never comes into its own text
+        await _anna.SyncAsync();
+        var reviewId = _server.Find("Code-Review").Id;
+        var self = $"Ich: {NoteLinks.TokenOf(reviewId, "Code-Review")}";
+        Assert.Equal(self, NoteLinks.ExpandInLibrary(review, self, false));
+
+        // the note of another type was deleted in the browser: it leaves the list
+        _server.Edit(bericht.Id, n => n.Deleted = true);
+        await _anna.SyncAsync();
+        Assert.Empty(NoteLinks.OtherNotes());
+    }
+
+    [Fact]
+    public async Task A_library_synced_before_the_notes_of_other_types_were_kept_learns_them_once()
+    {
+        await _anna.ConnectAsync();
+        _server.AddNote("Tabelle", "xlsx", null);
+        NoteLibrary.CreateNote(_anna.Notes, "Plan", "# Plan");
+        await _anna.SyncAsync();
+        Assert.Single(NoteLinks.OtherNotes());
+
+        // as a state of before 5c.4 had it: no notes of other types
+        var file = LibraryService.TransportStateFile;
+        var state = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        state.Remove("others");
+        state.Remove("othersKnown");
+        File.WriteAllText(file, state.ToJsonString());
+        NoteSync.Reset();
+        Assert.Empty(NoteLinks.OtherNotes());
+
+        await _anna.SyncAsync();
+        Assert.Equal("Tabelle", Assert.Single(NoteLinks.OtherNotes()).Title);
+        Assert.Equal("# Plan", _anna.Read("Plan.md"));
+    }
+
+    [Fact]
+    public void Links_need_a_library_on_a_server()
+    {
+        _anna.Use();
+        Assert.False(NoteLinks.IsAvailable);
+        Assert.True(NoteLinks.Resolve(5).IsMissing);
+        Assert.Empty(NoteLinks.Candidates(null));
+        Assert.Empty(NoteLinks.OtherNotes());
+        Assert.Throws<BusinessException>(() => NoteLinks.TokenFor(NoteLibrary.CreateNote(_anna.Notes, "Lokal", "z")));
+        Assert.Equal("Lokal ist [Stil](note:3)", NoteLinks.ExpandInLibrary("x.md", "Lokal ist [Stil](note:3)", false));
+    }
+
+    [Fact]
     public async Task Sharing_needs_a_library_on_a_server_that_still_knows_this_device()
     {
         _anna.Use();

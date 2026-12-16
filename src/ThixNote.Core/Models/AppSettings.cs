@@ -72,6 +72,12 @@ public sealed record AppSettings
     /// </summary>
     public bool MinimizeToTray { get; init; }
 
+    /// <summary>"Verlinkte Notizen einblenden": the preview and "Kopieren" put the linked notes into the text, as MatNote's button does (NoteLinks.Expand).</summary>
+    public bool ShowLinkedNotes { get; init; }
+
+    /// <summary>The values typed last for the parameters of notes (<c>{{name}}</c>), by name; only NoteParameters writes them (the last 40).</summary>
+    public Dictionary<string, string> ParameterValues { get; init; } = [];
+
     /// <summary>The connection to MatCloud (only SyncService changes it).</summary>
     public CloudSettings Cloud { get; init; } = new();
 

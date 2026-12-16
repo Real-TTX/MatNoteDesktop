@@ -64,5 +64,12 @@ change.
    "Ordner freigeben" above the list of a folder open the dialog Freigeben. A note or folder this computer has not synced yet cannot be shared yet (its id is
    the transport's). "Von mir geteilt" needs `GET shares` (MatNote module 1.5.0, feature `myShares`); an older MatNote shows a note there instead. Passed
    end to end against MatNote cacbb31 with two accounts.
-4. **5c.4 – links, parameters, other types**: `[Title](note:ID)` opens the note (and shows it inline as MatNote does), `{{name}}` asks for values
-   when copying, the notes of other types listed and opened in the browser (D2).
+4. **5c.4 – links, parameters, other types** (built 2026-12-16): `[Title](note:ID)` opens the note (and shows it inline as MatNote does), `{{name}}` asks for values
+   when copying, the notes of other types listed and opened in the browser (D2). In ThixNote: `NoteLinks` resolves MatNote's id through the
+   transport's state – the note file here opens as a tab, any other note (another type, one somebody shares, one unknown) MatNote's page; a link is
+   followed by Ctrl/Cmd+click in the text, a click in the preview or under the text ("Verlinkt:"). `[[` or the button "Notiz verlinken" inserts one
+   (only notes the server has: a link needs MatNote's id). "Verlinkte Notizen einblenden" (the more menu, remembered) puts the linked notes into the preview
+   and the copy as MatNote's export does (after the paragraph, each once, never the note itself, three levels; notes this computer has as files only –
+   rich text and locked notes are left out). "Kopieren" (Ctrl/Cmd+Shift+C) asks for the values of `{{name}}` / `{{name|default}}` (two-line fields,
+   the last 40 values remembered) and copies every link as its title, in every library. The transport keeps the notes of other types in its state
+   (title, type, folder, revision); a library synced before takes them from the whole feed once. Links in shared notes (Geteilt) are not followed yet.

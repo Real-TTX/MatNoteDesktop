@@ -46,7 +46,8 @@ internal static class Snapshot
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
         "main-notes", "main-preview", "main-locked", "main-compact", "main-folded", "main-settings",
         "main-settings-connections-signin", "main-settings-connections-code", "main-settings-connections", "main-about",
-        "main-shared", "main-shared-mine", "dialog-password", "dialog-rename", "dialog-share", "toast",
+        "main-shared", "main-shared-mine", "main-links", "main-links-preview", "dialog-password", "dialog-rename", "dialog-share", "dialog-note-link",
+        "dialog-parameters", "toast",
     ];
 
     /// <summary>Every file a snapshot writes.</summary>
@@ -344,6 +345,7 @@ internal static class Snapshot
         Settle(window);
         Save(window, folder, $"main-settings-connections-{theme}.png", report);
         RenderSharing(window, folder, theme, report);
+        RenderLinks(window, folder, theme, report);
 
         ForgetCloud();
         window.RefreshLibrary();
@@ -389,6 +391,81 @@ internal static class Snapshot
         Save(dialog, folder, $"dialog-share-{theme}.png", report);
         dialog.Close();
         Settle(window);
+    }
+
+    /// <summary>
+    /// A prompt built from snippets in a library on a server (5c.4): the links under the text and a note of another type in the list, the preview with the
+    /// linked notes in it, the dialogs "Notiz verlinken" and "Werte einsetzen". The ids and the note of another type are a fixed state of the transport, no
+    /// server; the notes and the state go again afterwards.
+    /// </summary>
+    private static void RenderLinks(MainWindow window, string folder, string theme, SnapshotReport report)
+    {
+        var notesFolder = SettingsService.NotesFolder;
+        const string Text = "# Code-Review\n\n[Rolle Reviewer](note:101) – antworte im [Stil knapp](note:102).\n\nPrüfe diesen Code in {{sprache|C#}} auf Fehler, Lesbarkeit und Tests:\n\n{{code}}";
+        var created = new[]
+        {
+            NoteLibrary.CreateNote(notesFolder, "Rolle Reviewer", "Du bist ein strenger, freundlicher Reviewer. Jeder Hinweis hat einen Grund und einen Vorschlag."),
+            NoteLibrary.CreateNote(notesFolder, "Stil knapp", "- kurze Sätze\n- keine Floskeln\n- Beispiele statt Theorie"),
+            NoteLibrary.CreateNote(notesFolder, "Code-Review", Text),
+        };
+        var now = AppClock.Now.LocalDateTime;
+        for (var i = 0; i < created.Length; i++)
+        {
+            File.SetLastWriteTime(created[i], now.AddMinutes(-3 - i));
+        }
+
+        var revision = ((Moment.UtcTicks - TimeSpan.TicksPerMinute) / 10).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var state = new MatNoteState
+        {
+            Account = SyncService.AccountKeyOf(SettingsService.Get().Cloud),
+            Paths = { [101] = "Rolle Reviewer.md", [102] = "Stil knapp.md", [103] = "Code-Review.md" },
+            Others = { [104] = new MatNoteState.OtherEntry("Angebot Müller", "docx", null, revision) },
+            OthersKnown = true,
+        };
+        state.Save(LibraryService.TransportStateFile);
+        var notes = window.Notes.ViewModel;
+        try
+        {
+            window.ShowNotes();
+            window.RefreshLibrary();
+            notes.RefreshLibrary();
+            notes.OpenFiles([created[2]]);
+            Settle(window, waitLonger: true);
+            Save(window, folder, $"main-links-{theme}.png", report);
+
+            notes.ShowLinkedNotes = true;
+            notes.ActiveDocument!.TogglePreviewCommand.Execute(null);
+            Settle(window, waitLonger: true);
+            Save(window, folder, $"main-links-preview-{theme}.png", report);
+            notes.ActiveDocument!.TogglePreviewCommand.Execute(null);
+            notes.ShowLinkedNotes = false;
+
+            var pick = NoteLinkDialog.Create(string.Empty, created[2]);
+            _ = pick.ShowDialog(window);
+            Settle(pick);
+            Save(pick, folder, $"dialog-note-link-{theme}.png", report);
+            pick.Close();
+            Settle(window);
+
+            var parameters = ParametersDialog.Create(NoteParameters.Find(Text));
+            _ = parameters.ShowDialog(window);
+            Settle(parameters);
+            Save(parameters, folder, $"dialog-parameters-{theme}.png", report);
+            parameters.Close();
+            Settle(window);
+        }
+        finally
+        {
+            notes.CloseDocumentCommand.Execute(notes.Documents.FirstOrDefault(d => NoteLibrary.IsSamePath(d.FilePath, created[2])));
+            foreach (var path in created)
+            {
+                File.Delete(path);
+            }
+
+            File.Delete(LibraryService.TransportStateFile);
+            notes.ActiveDocument = notes.Documents.FirstOrDefault();
+            notes.RefreshLibrary();
+        }
     }
 
     private static void ForgetCloud()

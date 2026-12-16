@@ -105,6 +105,15 @@ public partial class MainWindow : MatWindow
         notes.PromptText = (title, label, initial) => TextInputDialog.AskAsync(this, title, label, initial);
         notes.ShowMessage = message => ConfirmDialog.ShowMessageAsync(this, "ThixNote", message);
         notes.Confirm = (title, message, confirm, destructive) => ConfirmDialog.AskAsync(this, title, message, confirm, destructive);
+        notes.AskParameters = parameters => ParametersDialog.AskAsync(this, parameters);
+        notes.CopyText = async text =>
+        {
+            if (Clipboard is { } clipboard)
+            {
+                await clipboard.SetTextAsync(text);
+            }
+        };
+        Notes.PickNoteLink = (query, exceptPath) => NoteLinkDialog.PickAsync(this, query, exceptPath);
         notes.PickExportPath = PickExportPathAsync;
         notes.PickFilesToOpen = PickFilesToOpenAsync;
         notes.FoldersChanged += RebuildFolders;
@@ -501,6 +510,10 @@ public partial class MainWindow : MatWindow
         var canShare = ShareService.IsAvailable;
         _navShared.IsVisible = canShare;
         Notes.ViewModel.CanShare = canShare;
+
+        // links to notes ([Title](note:ID)) and the notes of other types: a library on a MatNote server
+        Notes.ViewModel.CanLink = NoteLinks.IsAvailable;
+        Notes.ViewModel.RefreshOtherNotes();
         if (!canShare && PageHost.Content is SharedPage)
         {
             ShowNotes();
@@ -663,6 +676,7 @@ public partial class MainWindow : MatWindow
             (Key.S, false) => Run(notes.SaveActiveDocumentCommand),
             (Key.W, false) => Run(notes.CloseDocumentCommand),
             (Key.D, false) => Run(notes.ToggleFavoriteCommand),
+            (Key.C, true) => Run(notes.CopyActiveDocumentCommand),
             (Key.E, false) => Act(() => notes.ActiveDocument?.TogglePreviewCommand.Execute(null)),
             (Key.L, false) => Act(() => notes.ActiveDocument?.LockCommand.Execute(null)),
             (Key.L, true) => Run(notes.ToggleListCommand),

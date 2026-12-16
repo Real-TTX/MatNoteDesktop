@@ -77,8 +77,15 @@ public sealed partial class DocumentViewModel : ObservableObject
     /// <summary>
     /// The text for the preview: task lists drawn as boxes (the preview has no check boxes of its own). ☒ for a done task: the
     /// ticked ballot box (U+2611) is drawn as a coloured emoji by the system fonts.
+    /// With "Verlinkte Notizen einblenden" the linked notes of a library on a MatNote server stand in the text (NoteLinks.Expand), only while it is shown.
     /// </summary>
-    public string PreviewText => DoneTask.Replace(OpenTask.Replace(Text, "${1}☐ "), "${1}☒ ");
+    public string PreviewText => DoneTask.Replace(OpenTask.Replace(PreviewSource(), "${1}☐ "), "${1}☒ ");
+
+    /// <summary>The preview is drawn again ("Verlinkte Notizen einblenden" changed, a linked note changed).</summary>
+    public void RefreshPreview() => OnPropertyChanged(nameof(PreviewText));
+
+    private string PreviewSource()
+        => IsPreview && SettingsService.Get().ShowLinkedNotes ? NoteLinks.ExpandInLibrary(FilePath, Text, Kind == NoteFileKind.PlainText) : Text;
 
     /// <summary>Opens a file. Encrypted files that are not unlocked yet open in the locked state.</summary>
     public static DocumentViewModel Open(string path, bool wasCreatedEmpty = false)
@@ -303,7 +310,11 @@ public sealed partial class DocumentViewModel : ObservableObject
 
     partial void OnIsLockedChanged(bool value) => NotifyEditorVisibility();
 
-    partial void OnIsPreviewChanged(bool value) => NotifyEditorVisibility();
+    partial void OnIsPreviewChanged(bool value)
+    {
+        NotifyEditorVisibility();
+        OnPropertyChanged(nameof(PreviewText));
+    }
 
     private void NotifyEditorVisibility()
     {

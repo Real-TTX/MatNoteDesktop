@@ -106,6 +106,7 @@ Administratoren können per Richtlinie eingreifen: Windows `HKLM\SOFTWARE\Polici
 | Strg+E | Vorschau / Bearbeiten |
 | Strg+B / Strg+I | Fett / Kursiv |
 | Strg+D | Favorit |
+| Strg+Umschalt+C | Notiz kopieren (fragt nach den Werten von `{{Platzhaltern}}`) |
 | Strg+L | Verschlüsselte Notiz sperren |
 | Strg+Plus / Strg+Minus / Strg+0 | Text größer / kleiner / Originalgröße |
 | Strg+1 / Strg+2 / Strg+3 | Alle Notizen / Favoriten / Geteilt (Bibliothek auf einem Server) |
@@ -121,7 +122,21 @@ Deine Notizen liegen in **Bibliotheken**, jede in einem eigenen Notizordner. Ein
 - **Einstellungen › Verbindungen** zeigt oben die geöffnete Bibliothek. Liegt sie nur hier, bietet ThixNote „Server verbinden“ und „Mit MatCloud synchronisieren“ an, beide mit Anmeldung im Browser (MatCloud auch mit Benutzername und Passwort). „Trennen“ beendet den Abgleich, die Notizen bleiben hier und auf dem Server.
 - Darunter stehen alle Bibliotheken: „Öffnen“, „Umbenennen“, „Trennen“ (die Bibliothek verschwindet aus ThixNote, ihr Ordner und ihre Notizen bleiben). „Neue Bibliothek …“ fragt nach Name, Ordner (er folgt dem Namen, z. B. „ThixNote Arbeit“ neben dem Notizordner) und wo die Notizen liegen. Auf einem Server oder in MatCloud folgt die Anmeldung gleich darunter.
 - Mit mehr als einer Bibliothek steht die geöffnete in der Titelleiste vor den Tabs. Ein Klick listet die anderen. Beim Wechsel werden alle Tabs gespeichert, die Tabs der verlassenen Bibliothek schließen sich.
-- Auf einem Server kommen Notizen vom Typ Markdown, Text und Geschützt als `.md`, `.txt` und `.txts` herunter. Andere Typen (Rich Text, Word …) bleiben auf dem Server.
+- Auf einem Server kommen Notizen vom Typ Markdown, Text und Geschützt als `.md`, `.txt` und `.txts` herunter. Andere Typen (Rich Text, Word, Excel, PDF, Dateien) bleiben auf dem Server: Sie stehen mit einer Weltkugel in der Liste und öffnen sich im Browser.
+
+## Links und Platzhalter
+
+| Links unter dem Text | Verlinkte Notizen eingeblendet |
+|---|---|
+| ![Eine Notiz mit Links zu zwei anderen; unter dem Text stehen die verlinkten Notizen, in der Liste ein Word-Dokument vom Server](docs/images/main-links-light.png) | ![Die Vorschau mit den verlinkten Notizen nach ihrem Absatz](docs/images/main-links-preview-light.png) |
+
+| Notiz verlinken | Werte einsetzen |
+|---|---|
+| ![Notiz verlinken: Suche über die Notizen der Bibliothek](docs/images/dialog-note-link-light.png) | ![Werte einsetzen: ein Feld je Platzhalter, vor dem Kopieren](docs/images/dialog-parameters-light.png) |
+
+- **Links zu Notizen** schreibt ThixNote wie MatNote: `[Titel](note:42)`. In einer Bibliothek auf einem Server tippst du `[[` (oder den Knopf „Notiz verlinken“), suchst und nimmst die Notiz mit Enter. Ein Link öffnet seine Notiz als Tab: mit Strg+Klick im Text, mit einem Klick in der Vorschau oder unter dem Text („Verlinkt:“). Eine Notiz, die hier keine Datei ist (ein anderer Typ, eine geteilte), öffnet sich im Browser. Eine Notiz, die noch nicht abgeglichen ist, lässt sich noch nicht verlinken.
+- **Verlinkte Notizen einblenden** („Mehr“-Menü, ThixNote merkt es sich) setzt wie MatNote die verlinkten Notizen nach ihrem Absatz in den Text, jede einmal, bis zu drei Ebenen tief – in der Vorschau und beim Kopieren. So wird aus Bausteinen ein ganzer Prompt.
+- **Platzhalter:** `{{name}}` oder `{{name|Vorgabe}}` im Text. „Kopieren“ (Strg+Umschalt+C, der Knopf über dem Editor) fragt nach den Werten – vorgeschlagen wird, was du zuletzt eingetragen hast – und kopiert die Notiz mit ihnen; Links stehen in der Kopie als ihr Titel. Das geht in jeder Bibliothek.
 
 ## Freigeben (Bibliothek auf einem Server)
 

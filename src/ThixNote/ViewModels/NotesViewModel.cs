@@ -29,6 +29,7 @@ public enum NotesViewKind
 public sealed partial class NotesViewModel : ObservableObject
 {
     private List<NoteFile> allNotes = [];
+    private IReadOnlyList<OtherNote> otherNotes = [];
     private bool isSyncingSelection;
 
     [ObservableProperty] private NotesView view = NotesView.All;
@@ -53,6 +54,12 @@ public sealed partial class NotesViewModel : ObservableObject
     /// <summary>The open library is on a MatNote server: its notes and folders can be shared (MainWindow keeps it up to date).</summary>
     [ObservableProperty] private bool canShare;
 
+    /// <summary>The open library is on a MatNote server: links to notes lead somewhere, "Notiz verlinken" is offered (MainWindow keeps it up to date).</summary>
+    [ObservableProperty] private bool canLink;
+
+    /// <summary>"Verlinkte Notizen einblenden" (remembered): the preview and "Kopieren" put the linked notes into the text.</summary>
+    [ObservableProperty] private bool showLinkedNotes;
+
     [ObservableProperty] private int zoom;
     [ObservableProperty] private bool wordWrap;
 
@@ -63,6 +70,7 @@ public sealed partial class NotesViewModel : ObservableObject
         wordWrap = settings.WordWrap;
         isListOpen = !settings.IsListHidden;
         isCompactMode = settings.IsCompactMode;
+        showLinkedNotes = settings.ShowLinkedNotes;
         PrepareNotesFolder();
         RefreshLibrary();
         RestoreSession();
@@ -95,6 +103,12 @@ public sealed partial class NotesViewModel : ObservableObject
     public Func<string, string, string, bool, Task<bool>>? Confirm { get; set; }
     public Func<string, string, Task<string?>>? PickExportPath { get; set; }
     public Func<Task<IReadOnlyList<string>>>? PickFilesToOpen { get; set; }
+
+    /// <summary>"Werte einsetzen": the values of a note's parameters, or null (cancelled).</summary>
+    public Func<IReadOnlyList<NoteParameter>, Task<IReadOnlyDictionary<string, string>?>>? AskParameters { get; set; }
+
+    /// <summary>Puts a text on the clipboard.</summary>
+    public Func<string, Task>? CopyText { get; set; }
 
     /// <summary>The folders changed (the menu shows them).</summary>
     public event Action? FoldersChanged;
@@ -140,7 +154,42 @@ public sealed partial class NotesViewModel : ObservableObject
             _ = ReportAsync(exception.Message);
         }
 
+        otherNotes = NoteLinks.OtherNotes();
         RefreshList();
+    }
+
+    /// <summary>The notes of other types may have changed (a round of the sync): the list shows them anew when they did.</summary>
+    public void RefreshOtherNotes()
+    {
+        var others = NoteLinks.OtherNotes();
+        if (!others.SequenceEqual(otherNotes))
+        {
+            otherNotes = others;
+            RefreshList();
+        }
+    }
+
+    /// <summary>
+    /// A link to a note was followed (the preview, Ctrl+click in the text, the links under it): its file here opens as a tab; a note this computer has no file
+    /// of (another type, one somebody shares) opens in the browser.
+    /// </summary>
+    public void OpenLink(long id)
+    {
+        var target = NoteLinks.Resolve(id);
+        if (target.LocalPath is { } path)
+        {
+            ActiveDocument?.Save();
+            OpenFile(path);
+            EditorFocusRequested?.Invoke();
+        }
+        else if (target.BrowserUrl is { } url)
+        {
+            Ui.OpenExternal(url);
+        }
+        else
+        {
+            _ = ReportAsync("Dieser Link führt zu einer Notiz auf einem MatNote-Server. Er funktioniert in einer Bibliothek auf dem Server.");
+        }
     }
 
     /// <summary>
@@ -234,6 +283,21 @@ public sealed partial class NotesViewModel : ObservableObject
         RefreshList();
     }
 
+    partial void OnCanLinkChanged(bool value)
+    {
+        RefreshLibrary();
+        foreach (var document in Documents)
+        {
+            document.RefreshPreview();
+        }
+    }
+
+    partial void OnShowLinkedNotesChanged(bool value)
+    {
+        SettingsService.Remember(settings => settings with { ShowLinkedNotes = value });
+        ActiveDocument?.RefreshPreview();
+    }
+
     partial void OnCanShareChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowShareNote));
@@ -246,6 +310,14 @@ public sealed partial class NotesViewModel : ObservableObject
     {
         if (value is null || isSyncingSelection)
         {
+            return;
+        }
+
+        if (value.Other is { } other)
+        {
+            // a note of another type is no file: MatNote's page shows it
+            Ui.OpenExternal(other.BrowserUrl);
+            SyncListSelection();
             return;
         }
 
@@ -338,6 +410,38 @@ public sealed partial class NotesViewModel : ObservableObject
 
     [RelayCommand]
     private void SaveActiveDocument() => ActiveDocument?.Save();
+
+    [RelayCommand]
+    private void ToggleLinkedNotes() => ShowLinkedNotes = !ShowLinkedNotes;
+
+    /// <summary>
+    /// "Kopieren" (Ctrl+Shift+C): the text of the note on the clipboard – a link as its title, with "Verlinkte Notizen einblenden" the linked notes in it –;
+    /// a note with parameters asks for their values first (MatNote's params), cancelling copies nothing.
+    /// </summary>
+    [RelayCommand]
+    private async Task CopyActiveDocumentAsync()
+    {
+        var document = ActiveDocument;
+        if (document is null || document.IsLocked || CopyText is null)
+        {
+            return;
+        }
+
+        var text = NoteLinks.ForCopy(document.FilePath, document.Text, document.Kind == NoteFileKind.PlainText, ShowLinkedNotes);
+        var parameters = NoteParameters.Find(text);
+        if (parameters.Count > 0)
+        {
+            if (AskParameters is null || await AskParameters(parameters) is not { } values)
+            {
+                return;
+            }
+
+            text = NoteParameters.Fill(text, values);
+        }
+
+        await CopyText(text);
+        document.StatusText = parameters.Count > 0 ? "Mit deinen Werten in die Zwischenablage kopiert" : "In die Zwischenablage kopiert";
+    }
 
     [RelayCommand]
     private void ToggleFavorite()
@@ -644,6 +748,18 @@ public sealed partial class NotesViewModel : ObservableObject
             .Select(note => new LibraryItemViewModel(note, IsFavorite(note.FullPath)))
             .ToList();
 
+        // the notes of other types (a library on a MatNote server): among the files by their last change, opened in the browser – never in Favoriten
+        if (otherNotes.Count > 0 && (View.Kind != NotesViewKind.Favorites || query.Length > 0))
+        {
+            items = items
+                .Concat(otherNotes
+                    .Where(IsInCurrentView)
+                    .Where(note => query.Length == 0 || note.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                    .Select(note => new LibraryItemViewModel(note)))
+                .OrderByDescending(item => item.File.ModifiedUtc)
+                .ToList();
+        }
+
         isSyncingSelection = true;
         LibraryItems.Clear();
         items.ForEach(LibraryItems.Add);
@@ -685,6 +801,22 @@ public sealed partial class NotesViewModel : ObservableObject
 
         var relative = Path.GetRelativePath(View.FolderPath!, note.FullPath);
         return !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative);
+    }
+
+    private bool IsInCurrentView(OtherNote note)
+    {
+        if (SearchText.Trim().Length > 0 || View.Kind == NotesViewKind.All)
+        {
+            return true;
+        }
+
+        if (View.Kind != NotesViewKind.Folder)
+        {
+            return false;
+        }
+
+        var folder = Path.GetRelativePath(NotesFolder, View.FolderPath!).Replace('\\', '/');
+        return string.Equals(note.Folder, folder, StringComparison.OrdinalIgnoreCase) || note.Folder.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsFavorite(string path) => SettingsService.Get().Favorites.Any(favorite => NoteLibrary.IsSamePath(favorite, path));
