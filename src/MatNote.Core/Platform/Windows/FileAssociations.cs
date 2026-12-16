@@ -108,6 +108,29 @@ public static partial class FileAssociations
         NotifyShell();
     }
 
+    /// <summary>Is any ProgID of <paramref name="product"/> for these extensions, or its "Öffnen mit" entry Applications\<paramref name="executableName"/>, registered?</summary>
+    public static bool HasEntries(string product, string executableName, IEnumerable<string> extensions)
+    {
+        using (var application = Registry.CurrentUser.OpenSubKey($@"{_classesRoot}\Applications\{executableName}"))
+        {
+            if (application is not null)
+            {
+                return true;
+            }
+        }
+
+        foreach (var extension in extensions)
+        {
+            using var progId = Registry.CurrentUser.OpenSubKey($@"{_classesRoot}\{ProgId(product, extension)}");
+            if (progId is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The extensions (of <paramref name="candidates"/>) that open with the app now (their handler is its ProgID).</summary>
     public static IReadOnlyList<string> Registered(string product, IEnumerable<string> candidates) =>
         candidates.Where(extension => HandlerOf(extension) is { } handler && handler.Equals(ProgId(product, extension), StringComparison.OrdinalIgnoreCase)).ToList();

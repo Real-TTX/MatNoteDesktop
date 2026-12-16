@@ -27,7 +27,7 @@ internal static class Snapshot
     public const string LanguageArgument = "--language";
 
     /// <summary>What every picture shows as version, channel and computer.</summary>
-    public const string Version = "1.1.0";
+    public const string Version = "1.2.0";
 
     public const string Channel = "release";
 

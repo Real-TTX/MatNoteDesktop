@@ -1,8 +1,10 @@
 <p align="center"><img src="assets/logo/matnote-wordmark.svg" alt="MatNote" width="420"></p>
 
-# MatNote
+# MatNote Desktop
 
-Eine bewusst einfache Notiz-App für Windows und macOS (C#, Avalonia mit MatDesktop). Jede Notiz ist eine normale Datei. Aufgebaut wie Notepad: die Tabs in der Titelleiste, darunter die Formatierungsleiste, der Text und die Statusleiste. Daneben eine kleine Notizbibliothek, die in der Kompaktansicht ganz verschwindet. Aufbau, Setup und Updates folgen ThixClip und den Desktop-Regeln von MatDesign (DESK, SETUP).
+**Varianten:** [MatNote](https://github.com/Real-TTX/MatNote) (Web-App und Server, Haupt-Repo) · MatNote Desktop (dieses Repo, Windows und macOS)
+
+Die Desktop-App von MatNote: eine bewusst einfache Notiz-App für Windows und macOS (C#, Avalonia mit MatDesktop). Bis 1.1 hieß sie **ThixNote**. Jede Notiz ist eine normale Datei. Aufgebaut wie Notepad: die Tabs in der Titelleiste, darunter die Formatierungsleiste, der Text und die Statusleiste. Daneben eine kleine Notizbibliothek, die in der Kompaktansicht ganz verschwindet. Aufbau, Setup und Updates folgen ThixClip und den Desktop-Regeln von MatDesign (DESK, SETUP).
 
 ![MatNote mit Notizbibliothek und Editor](docs/images/main-notes-light.png)
 
@@ -173,9 +175,19 @@ Gespeichert wird nur ein Geräte-Token, geschützt für dein Benutzerkonto (Wind
 - MatNote gleicht im Hintergrund ab: sofort nach dem Speichern, und Änderungen anderer Geräte kommen innerhalb von Sekunden (Long Poll). Ohne Netz wartet es und versucht es wieder. Der Stand steht unten im Menü und unter Einstellungen › Verbindungen („Jetzt synchronisieren“).
 - Wählst du einen anderen Notizordner, wird dieser mit der Cloud abgeglichen wie beim ersten Verbinden.
 
+## Umstieg von ThixNote
+
+MatNote hieß bis 1.1 ThixNote (Repository `Real-TTX/ThixNote`, jetzt `Real-TTX/MatNoteDesktop`).
+
+- Eine installierte ThixNote aktualisiert sich wie gewohnt: Ihr Update ist MatNote. Unter Windows startet ihr Updater `MatNoteSetup.exe`, unter macOS legt er MatNote an die Stelle von ThixNote.app, und MatNote benennt sich beim ersten Start in MatNote.app um.
+- MatNote übernimmt einmal den Datenordner von ThixNote: Einstellungen, Bibliotheken, Anmeldungen an Server und MatCloud, Sync-Stände. Kein neues Anmelden, kein neuer Abgleich.
+- Die Notizen bleiben, wo sie sind. Lagen sie im Standardordner `Dokumente/ThixNote`, trägt MatNote diesen Ordner fest ein. Neue Installationen nehmen `Dokumente/MatNote`.
+- Autostart, Desktop-Verknüpfung, automatische Updates, Tray und die Dateitypen von ThixNote gelten für MatNote weiter. Danach entfernt MatNote ThixNote: Programm, Verknüpfungen, Eintrag unter „Installierte Apps“, Dateitypen, unter macOS ThixNote.app und den LaunchAgent.
+- Im MatLauncher heißt die App jetzt MatNote (ID `matnote`). Eine dort als ThixNote installierte Version erkennt er nicht mehr, sie wird über ihr eigenes Update zu MatNote.
+
 ## Umstieg von QuickNote
 
-MatNote hieß früher QuickNote. Das alte Repository wird nicht weitergeführt.
+MatNote hieß davor QuickNote. Das alte Repository wird nicht weitergeführt.
 
 - Beim ersten Start übernimmt MatNote die Einstellungen aus `AppData/QuickNote` und verschiebt `Dokumente/QuickNote` nach `Dokumente/MatNote`. Favoriten und offene Tabs zeigen danach auf die neuen Pfade. Ein selbst gewählter Notizordner bleibt, wo er ist.
 - Das Setup entfernt eine alte QuickNote-Installation (Programmdateien, Verknüpfungen, Registry-Einträge). Die Notizen bleiben dabei unberührt.

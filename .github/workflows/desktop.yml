@@ -222,6 +222,10 @@ jobs:
           }
           JSON
           cat matnote-update.json
+          # ThixNote (the old name, until 1.1) still asks thixnote-update.json: the same manifest under that name lets its updater install this
+          # version (it takes the setup by "setup"/"packages" and, on macOS, any *.app of the zip); the program then takes over the old installation
+          # (LegacyInstallation, MatDesktop's MatLegacyInstall, ThixNoteTakeover).
+          cp matnote-update.json thixnote-update.json
           ls -l
 
       - uses: actions/upload-artifact@v4
@@ -249,7 +253,7 @@ jobs:
               --notes "Neuester Build des Kanals ${channel}. Windows: MatNoteSetup.exe installiert oder aktualisiert MatNote. macOS: MatNote-macOS-arm64.dmg (Apple Silicon) bzw. -x64.dmg (Intel) öffnen und MatNote in „Programme“ ziehen. Die Notizen bleiben bei jedem Update erhalten. Installierte Versionen aktualisieren sich von hier aus selbst."
           fi
           gh release upload "$tag" artifacts/MatNoteSetup.exe artifacts/MatNote-macOS-*.zip artifacts/MatNote-macOS-*.dmg --clobber
-          gh release upload "$tag" artifacts/matnote-update.json --clobber
+          gh release upload "$tag" artifacts/matnote-update.json artifacts/thixnote-update.json --clobber
           gh release edit "$tag" --title "$title – $version"
           echo "Published $version to $tag"
 

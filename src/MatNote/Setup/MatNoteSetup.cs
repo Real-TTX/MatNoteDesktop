@@ -37,7 +37,14 @@ internal static class MatNoteSetup
                 else
                 {
                     var choices = isUpdate ? null : Choices(run.Options);
-                    await Task.Run(() => InstallService.Install(source, choices, Report));
+                    await Task.Run(() =>
+                    {
+                        InstallService.Install(source, choices, Report);
+                        if (!isUpdate)
+                        {
+                            LegacyInstallation.AfterFirstInstall(); // ThixNote's Start menu entry would start the old program
+                        }
+                    });
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException

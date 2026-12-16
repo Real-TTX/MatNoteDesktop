@@ -4,17 +4,18 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 
 ## What MatNote is
 
-A deliberately simple note app for **Windows and macOS**: every note is a plain file (`.md` Markdown, `.txt` text, `.txts`
+**MatNote Desktop** (Matthix.Apps docs/NAMING.md: the desktop variant of MatNote, repository Real-TTX/MatNoteDesktop; "Desktop" only under About) – a deliberately simple note app for **Windows and macOS**: every note is a plain file (`.md` Markdown, `.txt` text, `.txts`
 password-protected), the file name is the title, sub folders are folders. Laid out like Notepad: the TABS in the title bar,
 ONE formatting bar right below, the text alone, the status bar; beside it a small library (menu, note list with the search).
 The compact view (Ctrl/Cmd+Shift+K, remembered; always below 900 px) is Notepad itself: no menu, the list over the editor.
 The title is never part of the text (F2 / double click on the tab renames; a new note is named after its first line until renamed).
 With **MatCloud** (the cloud of the Thix apps, `../MatCloud`) the notes are the same on every PC and Mac: MatNote keeps them
 in its general sync (app `note`). Installed by MatLauncher, MatNote signs in with the sign-in the launcher left for it
-(`SyncService.ConnectFromLauncherAsync` at start, `CloudHandoff` of the contract: used once, kept while the cloud does not answer). MatNote becomes **MatNote's desktop client**
+(`SyncService.ConnectFromLauncherAsync` at start, `CloudHandoff` of the contract: used once, kept while the cloud does not answer). MatNote is **MatNote's desktop client**
 (docs/MATNOTE-CLIENT.md, MatNote docs/CLOUD-MODULE.md section 6): **libraries** side by side, each a notes folder – "Dieser Computer", a
-**MatNote server** (a standalone MatNote, its API for apps at `<server>/api/apps/v1`, signed in in the browser) or MatCloud; only the open one syncs. UI in **German and English** (MatDesign docs/LANGUAGES.md): the system decides, the setting Sprache/Language (Allgemein) overrides it at the next start; code, comments and identifiers English. Formerly called **QuickNote** (`QuickNoteMigration`, the
-encryption magic `QNSEC1` stays for compatibility).
+**MatNote server** (a standalone MatNote, its API for apps at `<server>/api/apps/v1`, signed in in the browser) or MatCloud; only the open one syncs. UI in **German and English** (MatDesign docs/LANGUAGES.md): the system decides, the setting Sprache/Language (Allgemein) overrides it at the next start; code, comments and identifiers English. Called **ThixNote** until 1.1 (`LegacyInstallation` + `ThixNoteTakeover` take an installed ThixNote over; kept from then: the device
+client name `thixnote` at MatNote servers, the MatCloud app id `note`, the domain package `ThixNote.Domain`, the ProgIDs of 1.1 that an install removes),
+before that **QuickNote** (`QuickNoteMigration`, the encryption magic `QNSEC1` stays for compatibility).
 
 Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop 0.6.1** (the desktop toolkit of MatDesign), CommunityToolkit.Mvvm,
 Markdig (export), Markdown.Avalonia (preview). The sister project **ThixClip** (`../ThixClip`) is the reference for structure,
@@ -47,7 +48,7 @@ only hides the window).
 - Run: `dotnet run --project src/MatNote`; with `MATNOTE_DATA_DIR=<folder>` an instance of its own (settings, logs and the
   notes in `<folder>/Notizen`), which never meets the installed one.
 - **Snapshots:** `dotnet run --project src/MatNote -- --snapshot docs/images [--language en]` draws every window headless from the sample
-  notes (`SampleNotes`), pinned clock 16.11.2026 14:32, version 1.1.0, ANNA-PC, light and dark: `setup-*`,
+  notes (`SampleNotes`), pinned clock 16.11.2026 14:32, version 1.2.0, ANNA-PC, light and dark: `setup-*`,
   `main-{notes,preview,locked,compact (the compact view),folded,settings,about}`, `main-settings-connections{-signin,-code,}` (Einstellungen ›
   Verbindungen with three libraries: the sign-in at a server, the code waiting for the browser, the open library connected – fixed values, no
   server; `SettingsPage.DisplayPathForSnapshot` shows Anna's folders), `main-shared{,-mine}` (Geteilt: a note of Bea open, then "Von mir geteilt"),
@@ -149,8 +150,11 @@ src/MatNote.Core       (no UI) models, business layer (static classes), infrastr
                         --autostart is the start at sign-in, a wrong value or an option not offered = exit code 2, nothing
                         installed; Current/Apply), AutostartService (HKCU Run / LaunchAgent "--autostart"; UseInMemoryEntry for
                         tests – TestData; an uninstall removes it), UpdateService +
-                        MacAppBundle (OTA from the rolling releases; install on exit or "now"; BundleId)
-  Infrastructure/       AppPaths (data folder, MATNOTE_DATA_DIR), AppInfo (version, channel, build; Pin for snapshots), AppClock,
+                        MacAppBundle (OTA from the rolling releases; install on exit or "now"; BundleId),
+                        ThixNoteTakeover (what a note app adds to the take-over of ThixNote: PinNotesFolder = Dokumente/ThixNote written into
+                        the settings and every library left at the default; Windows OldFileTypes = ThixNote's handlers as the first install's
+                        choice, RemoveOldFileTypes = its ProgIDs ThixNote.<ext> and Applications\ThixNote.exe, only when there)
+  Infrastructure/       AppPaths (data folder, MATNOTE_DATA_DIR; the default notes folder Dokumente/MatNote), AppInfo (version, channel, build; Pin for snapshots), AppClock,
                         SettingsStore (settings.json), SyncIndex (sync-index.json: key <-> path, hash, UpdatedAt, a removal of
                         the protection still to go up, last revision, deferred changes; per account and notes folder), TokenStore (device token: DPAPI / Keychain), Log,
                         ProblemReports (crash / hang reports, shown at the next start)
@@ -169,6 +173,12 @@ src/MatNote            (Avalonia app)
                         ExitApplication (the window closed without the tray, "Beenden" in the tray) saves – it closes a hidden
                         window too – and starts a downloaded update; InstallUpdateNowAsync; ShowMainWindow / ShowSettings (tray,
                         second start, Finder, a notification) put the window back – macOS: into the Dock first
+  LegacyInstallation    ThixNote (the name until 1.1) taken over with MatDesktop's MatLegacyInstall: the setup before a first install
+                        adopts ThixNote's data folder (settings, libraries, protected tokens – TokenStore reads ThixNote's DPAPI entropy and
+                        Keychain service –, sync indexes, states) and keeps its notes folder, takes its autostart, desktop shortcut, updates,
+                        tray and file types as choices and removes ThixNote right after (AfterFirstInstall); every start of the installed
+                        MatNote: macOS renames ThixNote.app (filled by its updater) to MatNote.app, then the same in the background. CI
+                        writes thixnote-update.json as a copy of matnote-update.json, so ThixNote's updater installs MatNote.
   TrayBehavior          "Anwendung ins Tray minimieren" (AppSettings.MinimizeToTray): Title / Description (the words of Einstellungen,
                         the setup and MatLauncher), ApplyTrayIcon (the tray icon shown or hidden – the TrayIcon object stays),
                         ApplyDock (macOS, only in the running app: NSApplication's activation policy – in the Dock only while the
@@ -259,7 +269,7 @@ tests/MatNote.Tests    see above (FakeCloud = MatCloud in memory, SyncTests; Fak
 
 ## Versioning, branches, CI
 
-- `Directory.Build.props` holds major/minor (1.1). CI sets `Channel`, `BuildNumber` (run number of `desktop.yml`), `BuildDate`.
+- `Directory.Build.props` holds major/minor (1.2). CI sets `Channel`, `BuildNumber` (run number of `desktop.yml`), `BuildDate`.
 - Branches: `main` = release, `dev` = nightly. **Commits are authored by Matthias Schmoldt only – no co-author trailers, no
   other names, no "generated with" lines.**
 - `.github/workflows/desktop.yml`: Windows (test, publish win-x64 single file, self test, `MatNoteSetup.exe`), macOS (test,

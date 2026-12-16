@@ -27,7 +27,7 @@ public partial class App : Application
 {
     /// <summary>
     /// MatNote's accent (IDENT-01): the orange of MatNote (Matthix.Apps data/inventory/MatNote.json, MatNote's app.css), white text on it reaches 4.5:1;
-    /// MatDesktop derives every other accent token of light and dark from it. ThixNote had the gold #8C5F08.
+    /// MatDesktop derives every other accent token of light and dark from it. ThixNote had a gold accent.
     /// </summary>
     public const string Accent = "#C34F00";
 
@@ -91,6 +91,13 @@ public partial class App : Application
 
         var files = NoteFilesIn(args);
         if (!TakeSingleInstance(files))
+        {
+            EndProcess(0);
+            return;
+        }
+
+        // the program of the old name (ThixNote) leaves its data, autostart and installation: taken over before anything reads the data folder
+        if (!LegacyInstallation.TakeOver(ExecutablePath))
         {
             EndProcess(0);
             return;
@@ -350,10 +357,17 @@ public partial class App : Application
 
         if (request.Action is SetupAction.Install or SetupAction.Update)
         {
+            // "--update" also comes from ThixNote's updater (its manifest is a copy of MatNote's): its data comes over first
+            var firstInstall = !InstallService.IsInstalled;
+            LegacyInstallation.AdoptBeforeFirstInstall();
             var exitCode = 0;
             try
             {
-                InstallService.Install(ExecutablePath, request.Choices, Log.Info);
+                InstallService.Install(ExecutablePath, LegacyInstallation.ChoicesForFirstInstall(request.Choices), Log.Info);
+                if (firstInstall)
+                {
+                    LegacyInstallation.AfterFirstInstall();
+                }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException
                                                   or System.Runtime.InteropServices.COMException or System.Security.SecurityException)
@@ -379,6 +393,7 @@ public partial class App : Application
 #endif
         if (isPublishedBuild && !InstallService.IsInstalledExecutable(ExecutablePath) && NoteFilesIn(args).Count == 0)
         {
+            LegacyInstallation.AdoptBeforeFirstInstall();
             Setup.MatNoteSetup.Run(isUninstall: false, _ => EndProcess(0));
             return true;
         }
