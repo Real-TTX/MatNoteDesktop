@@ -836,7 +836,7 @@ public sealed class UiTests
             Settle(window);
             Assert.Equal(Path.GetFullPath(stil), notes.ViewModel.ActiveDocument!.FilePath);
 
-            // Ctrl+click on a link in the text follows it; a click alone only puts the caret there
+            // Ctrl/Cmd+click on a link in the text follows it; a click alone only puts the caret there
             notes.ViewModel.OpenFiles([review]);
             notes.ViewModel.ActiveDocument!.Text = $"[Stil](note:{stilId}) steht vorn.";
             Settle(window);
@@ -845,8 +845,8 @@ public sealed class UiTests
             window.MouseUp(onLink, MouseButton.Left, RawInputModifiers.None);
             Settle(window);
             Assert.Equal(review, notes.ViewModel.ActiveDocument!.FilePath);
-            window.MouseDown(onLink, MouseButton.Left, RawInputModifiers.Control);
-            window.MouseUp(onLink, MouseButton.Left, RawInputModifiers.Control);
+            window.MouseDown(onLink, MouseButton.Left, CommandModifier);
+            window.MouseUp(onLink, MouseButton.Left, CommandModifier);
             Settle(window);
             Assert.Equal(Path.GetFullPath(stil), notes.ViewModel.ActiveDocument!.FilePath);
 
@@ -875,7 +875,7 @@ public sealed class UiTests
                 copied = text;
                 return Task.CompletedTask;
             };
-            window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+            window.KeyPressQwerty(PhysicalKey.C, CommandModifier | RawInputModifiers.Shift);
             WaitUntil(window, () => copied is not null);
             Assert.StartsWith("Siehe Stil und Bericht.", copied, StringComparison.Ordinal);
             Assert.Contains("# Stil\n\nKurz und klar.", copied, StringComparison.Ordinal);
