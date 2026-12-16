@@ -10,7 +10,7 @@ in **MatCloud** – and sharing works from the desktop. ThixNote becomes "MatNot
 | --- | --- | --- |
 | **Dieser Computer** | a notes folder, as today | none (a folder on an NAS works too) |
 | **Server** | a local folder of the library | MatNote's API for apps at `<server>/api/apps/v1` (MatNote `docs/APP-API.md`), device sign-in in the browser |
-| **MatCloud** | a local folder of the library | MatCloud's general sync of app `note` as today; MatNote's API at `<cloud>/api/v1/note` once the cloud has MatNote's module (MatCloud#9) |
+| **MatCloud** | a local folder of the library | MatNote's API at `<cloud>/api/v1/note` (MatCloud's device token of the app `note`) once the cloud runs MatNote's module (MatCloud#9, built 2026-12-16): `SyncService` asks `me` there, an answer = `MatNoteTransport`, a refusal = the general sync of app `note` as before (asked again every 10 minutes); the first round takes the whole feed with the old keys from `legacy-ids` |
 
 - `AppSettings.Libraries`: every library with its id, name, notes folder and connection (`CloudSettings` with a `Kind`: `matcloud` or `matnote`).
   `AppSettings.NotesFolder` and `AppSettings.Cloud` stay what the rest of the app reads: **the active library's** folder and connection. Switching a
@@ -48,8 +48,9 @@ change.
 1. **5c.1 – the core** (no UI; built 2026-12-16): libraries in the settings, an index per library, `ISyncTransport` with `CloudTransport` and `MatNoteTransport`, the
    device sign-in to a server, `SyncService` choosing the transport by the library's kind. Tests against `FakeMatNote` (MatNote's API in memory) as
    `SyncTests` run against `FakeCloud`, and an end-to-end test against a real MatNote when `THIXNOTE_MATNOTE_URL` and `THIXNOTE_MATNOTE_TOKEN` are set (`MatNoteEndToEndTests`;
-   passed against MatNote 17010d6). MatCloud with MatNote's module (`/api/v1/note`) as a third way is not part of 5c.1: a MatCloud library keeps the
-   general sync until MatCloud runs the module.
+   passed against MatNote 17010d6). MatCloud with MatNote's module (`/api/v1/note`) as a third way came after 5c.4 (section 1, the table): passed end to end
+   against a throwaway MatCloud that moved from the release image to the one with the module – the same files, the protected note as its bytes, a second
+   computer, sharing on.
 2. **5c.2 – Verbindungen** (built 2026-12-16): Einstellungen › Verbindungen (Matthix.Apps `docs/CONNECTIONS.md`: "Dieser Computer", "Server verbinden",
    "Mit MatCloud synchronisieren", "Trennen"), the library switcher in the title bar, the snapshots. The tab shows the open library first (its two ways to
    connect, its sign-in, or its connection with "Trennen" = the sync ends, the library stays here), then a card per library (Öffnen, Umbenennen, Trennen =

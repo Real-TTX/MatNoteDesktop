@@ -92,7 +92,9 @@ src/ThixNote.Core       (no UI) models, business layer (static classes), infrast
                         LegacyNotes (GUID-named notes of the very first build), QuickNoteMigration, SampleNotes (tests, snapshots),
                         SettingsService (Update: checked + LockConfiguration; Remember: what the app remembers), AccessPolicy
                         (LockConfiguration, DisableCloud, DisableUpdates),
-                        SyncService (MatCloud: sign-in with password or in the browser (code); a MatNote server: StartServerSignInAsync /
+                        SyncService (MatCloud: sign-in with password or in the browser (code), its notes through MatNote's API at /api/v1/note once
+                        the cloud runs MatNote's module – `me` answers there (SpeaksMatNote, asked again every 10 min while not), else its general
+                        sync; BrowserBaseOf = <cloud>/Note or the server; a MatNote server: StartServerSignInAsync /
                         FinishServerSignInAsync – the code, MatNote's page /Account/Apps/Link, poll, me; account key matnote:<person id>@<server>; sign-out, the loop: changes
                         of the cloud down -> local changes up -> long poll; 401 signs out, 403 waits; status, NotesChanged),
                         LibraryService (the libraries: All, Active, Add, Open – stops the sync, swaps notes folder and connection, starts again –,

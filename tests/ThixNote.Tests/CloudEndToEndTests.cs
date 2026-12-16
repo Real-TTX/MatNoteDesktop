@@ -14,6 +14,13 @@ public sealed class CloudEndToEndTests : IDisposable
     private static readonly string? User = Environment.GetEnvironmentVariable("THIXNOTE_CLOUD_USER");
     private static readonly string? Password = Environment.GetEnvironmentVariable("THIXNOTE_CLOUD_PASSWORD");
 
+    /// <summary>
+    /// The move of a library into MatNote's module (MatCloud#9) in two runs against the same real MatCloud: <c>before</c> with a MatCloud without the module
+    /// (the general sync), then the cloud gets the module, then <c>after</c>. <c>THIXNOTE_CLOUD_MOVE_DIR</c> keeps the computer between the runs.
+    /// </summary>
+    private static readonly string? MoveStep = Environment.GetEnvironmentVariable("THIXNOTE_CLOUD_MOVE");
+    private static readonly string? MoveDir = Environment.GetEnvironmentVariable("THIXNOTE_CLOUD_MOVE_DIR");
+
     private readonly TestData _data = new();
 
     public void Dispose()
@@ -67,6 +74,67 @@ public sealed class CloudEndToEndTests : IDisposable
             await laptop.SyncAsync();
             await desktop.SyncAsync();
             Assert.False(File.Exists(desktop.PathOf(run + "/Projektplan.md")));
+        }
+        finally
+        {
+            foreach (var computer in new[] { desktop, laptop })
+            {
+                computer.Use();
+                if (SyncService.IsConnected)
+                {
+                    await SyncService.DisconnectAsync();
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_library_moves_into_MatNotes_module_of_a_real_MatCloud()
+    {
+        if (string.IsNullOrEmpty(Url) || string.IsNullOrEmpty(User) || string.IsNullOrEmpty(Password) || MoveStep is not ("before" or "after") || string.IsNullOrEmpty(MoveDir))
+        {
+            return; // not asked for
+        }
+
+        SyncService.HandlerForTests = null;
+        var desktop = new Computer(Path.Combine(MoveDir, "desktop"), "MOVE-Desktop");
+        if (MoveStep == "before")
+        {
+            desktop.Use();
+            var folder = NoteLibrary.CreateFolder(desktop.Notes, "Umzug");
+            NoteLibrary.CreateNote(folder, "Plan", "# Plan\n\n- Meilensteine");
+            NoteLibrary.CreateNote(desktop.Notes, "Einkauf", "Milch\nBrot");
+            var secret = NoteLibrary.CreateNote(desktop.Notes, "Geheim", "Nur für mich");
+            NoteContent.Protect(secret, "Nur für mich", "kennwort-1");
+            await desktop.ConnectAsync();
+            await desktop.SyncAsync();
+            Assert.False(NoteLinks.IsAvailable, "a MatCloud without MatNote's module synced through MatNote's API");
+            return;
+        }
+
+        // after: the same computer, the cloud now runs MatNote's module
+        await desktop.SyncAsync();
+        Assert.True(NoteLinks.IsAvailable, "the MatCloud with MatNote's module was not found");
+        Assert.True(ShareService.IsAvailable);
+        var files = Directory.GetFiles(desktop.Notes, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(desktop.Notes, f).Replace('\\', '/')).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(["Einkauf.md", "Geheim.txts", "Umzug/Plan.md"], files);
+        Assert.Equal("# Plan\n\n- Meilensteine", desktop.Read("Umzug/Plan.md"));
+        var plan = desktop.PathOf("Umzug/Plan.md");
+        var target = ShareService.TargetOf(plan, isFolder: false);
+        Assert.StartsWith(Url!.TrimEnd('/') + "/Note/Notes/View?id=", ShareService.BrowserUrlOf(target.NoteId!.Value), StringComparison.Ordinal);
+
+        // a change goes up into the module, a second computer gets everything from there – the protected note as its bytes
+        NoteContent.Write(plan, "# Plan\n\n- Meilensteine\n- nach dem Umzug");
+        await desktop.SyncAsync();
+        var laptop = new Computer(Path.Combine(MoveDir, "laptop"), "MOVE-Laptop");
+        try
+        {
+            await laptop.ConnectAsync();
+            await laptop.SyncAsync();
+            Assert.Equal("# Plan\n\n- Meilensteine\n- nach dem Umzug", laptop.Read("Umzug/Plan.md"));
+            Assert.Equal("Milch\nBrot", laptop.Read("Einkauf.md"));
+            Assert.Equal("Nur für mich", NoteContent.Unlock(laptop.PathOf("Geheim.txts"), "kennwort-1"));
+            Assert.Empty(Directory.GetFiles(laptop.Notes, "*Konflikt*", SearchOption.AllDirectories));
         }
         finally
         {

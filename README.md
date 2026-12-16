@@ -134,17 +134,17 @@ Deine Notizen liegen in **Bibliotheken**, jede in einem eigenen Notizordner. Ein
 |---|---|
 | ![Notiz verlinken: Suche über die Notizen der Bibliothek](docs/images/dialog-note-link-light.png) | ![Werte einsetzen: ein Feld je Platzhalter, vor dem Kopieren](docs/images/dialog-parameters-light.png) |
 
-- **Links zu Notizen** schreibt ThixNote wie MatNote: `[Titel](note:42)`. In einer Bibliothek auf einem Server tippst du `[[` (oder den Knopf „Notiz verlinken“), suchst und nimmst die Notiz mit Enter. Ein Link öffnet seine Notiz als Tab: mit Strg+Klick im Text, mit einem Klick in der Vorschau oder unter dem Text („Verlinkt:“). Eine Notiz, die hier keine Datei ist (ein anderer Typ, eine geteilte), öffnet sich im Browser. Eine Notiz, die noch nicht abgeglichen ist, lässt sich noch nicht verlinken.
+- **Links zu Notizen** schreibt ThixNote wie MatNote: `[Titel](note:42)`. In einer Bibliothek auf einem Server oder in MatCloud tippst du `[[` (oder den Knopf „Notiz verlinken“), suchst und nimmst die Notiz mit Enter. Ein Link öffnet seine Notiz als Tab: mit Strg+Klick im Text, mit einem Klick in der Vorschau oder unter dem Text („Verlinkt:“). Eine Notiz, die hier keine Datei ist (ein anderer Typ, eine geteilte), öffnet sich im Browser. Eine Notiz, die noch nicht abgeglichen ist, lässt sich noch nicht verlinken.
 - **Verlinkte Notizen einblenden** („Mehr“-Menü, ThixNote merkt es sich) setzt wie MatNote die verlinkten Notizen nach ihrem Absatz in den Text, jede einmal, bis zu drei Ebenen tief – in der Vorschau und beim Kopieren. So wird aus Bausteinen ein ganzer Prompt.
 - **Platzhalter:** `{{name}}` oder `{{name|Vorgabe}}` im Text. „Kopieren“ (Strg+Umschalt+C, der Knopf über dem Editor) fragt nach den Werten – vorgeschlagen wird, was du zuletzt eingetragen hast – und kopiert die Notiz mit ihnen; Links stehen in der Kopie als ihr Titel. Das geht in jeder Bibliothek.
 
-## Freigeben (Bibliothek auf einem Server)
+## Freigeben (Bibliothek auf einem Server oder in MatCloud)
 
 | Geteilt | Freigeben |
 |---|---|
 | ![Geteilt: links die Ordner und Notizen, die andere mit dir teilen, rechts eine Notiz von Bea zum Bearbeiten](docs/images/main-shared-light.png) | ![Freigeben: eine Person mit ihrem Anmeldenamen, ein Link mit Passwort und letztem Tag](docs/images/dialog-share-light.png) |
 
-Liegt die geöffnete Bibliothek auf einem MatNote-Server, teilt ThixNote wie MatNote im Browser:
+Liegt die geöffnete Bibliothek auf einem MatNote-Server oder in einer MatCloud mit MatNote (dort unter `/Note`), teilt ThixNote wie MatNote im Browser:
 
 - **Freigeben:** der Knopf über dem Editor teilt die offene Notiz, „Ordner freigeben“ über der Liste den gezeigten Ordner. Eine Person nennst du mit ihrem Anmeldenamen, genau so geschrieben – MatNote zeigt nie eine Liste von Personen. Sie darf lesen oder bearbeiten. Ein Link geht ohne Konto, auf Wunsch mit Passwort, letztem Tag und ohne Herunterladen; er wird gleich kopiert.
 - **Geteilt › Mit mir geteilt** (Strg+3): was andere mit dir teilen, Ordner als Baum. Eine Notiz öffnet sich rechts und speichert sich wie ein Tab (Strg+S oder nach einer kurzen Pause). Hat sie inzwischen jemand anders geändert, wird nichts überschrieben; deine Fassung bleibt stehen. Notizen anderer werden nie Dateien in deinem Notizordner. Rich Text, Word und geschützte Notizen öffnen sich im Browser.
