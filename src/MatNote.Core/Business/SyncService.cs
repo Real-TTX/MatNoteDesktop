@@ -215,8 +215,11 @@ public static class SyncService
 
     // ---- a MatNote server (docs/MATNOTE-CLIENT.md) ----
 
-    /// <summary>The name MatNote shows for this app under "Connected apps" (MatNote's AppDeviceService: MatNote until it is called MatNote).</summary>
-    public const string MatNoteClientName = "thixnote";
+    /// <summary>
+    /// The client name of this app at a MatNote server (MatNote's AppDeviceService.DesktopClient, shown as "MatNote for the desktop" under "Connected apps").
+    /// ThixNote signed in as "thixnote" (AppDeviceService.OldDesktopClient): those devices keep their tokens.
+    /// </summary>
+    public const string MatNoteClientName = "matnote-desktop";
 
     /// <summary>Tests poll the sign-in without waiting its interval.</summary>
     internal static TimeSpan? ServerPollIntervalForTests { get; set; }

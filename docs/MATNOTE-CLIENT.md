@@ -2,7 +2,7 @@
 
 **A design of 2026-12-16** (MatNote `docs/CLOUD-MODULE.md` section 6, step 5c). The owner decided that MatNote works like MatDo: the desktop app keeps
 **libraries** side by side – a notes folder on this computer, a library on **a MatNote server** (a standalone MatNote, e.g. matnote.schmoldt.it) or
-in **MatCloud** – and sharing works from the desktop. The desktop app was called ThixNote until 1.1; since 1.2 it is MatNote Desktop (D8, Matthix.Apps docs/NAMING.md: repository Real-TTX/MatNoteDesktop, MatNote.exe, bundle info.schmoldt.matnote.desktop, launcher id matnote; it takes an installed ThixNote over – README "Umstieg von ThixNote"). Kept: the device client name `thixnote` at MatNote servers, the MatCloud app id `note`, the domain package ThixNote.Domain.
+in **MatCloud** – and sharing works from the desktop. The desktop app was called ThixNote until 1.1; since 1.2 it is MatNote Desktop (D8, Matthix.Apps docs/NAMING.md: repository Real-TTX/MatNoteDesktop, MatNote.exe, bundle info.schmoldt.matnote.desktop, launcher id matnote; it takes an installed ThixNote over – README "Umstieg von ThixNote"). A device signs in at MatNote servers as `matnote-desktop` (MatNote's AppDeviceService.DesktopClient; devices ThixNote signed in as `thixnote` keep their tokens). Kept: the MatCloud app id `note`, the domain package ThixNote.Domain.
 
 ## 1. Libraries
 

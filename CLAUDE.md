@@ -13,8 +13,7 @@ With **MatCloud** (the cloud of the Thix apps, `../MatCloud`) the notes are the 
 in its general sync (app `note`). Installed by MatLauncher, MatNote signs in with the sign-in the launcher left for it
 (`SyncService.ConnectFromLauncherAsync` at start, `CloudHandoff` of the contract: used once, kept while the cloud does not answer). MatNote is **MatNote's desktop client**
 (docs/MATNOTE-CLIENT.md, MatNote docs/CLOUD-MODULE.md section 6): **libraries** side by side, each a notes folder – "Dieser Computer", a
-**MatNote server** (a standalone MatNote, its API for apps at `<server>/api/apps/v1`, signed in in the browser) or MatCloud; only the open one syncs. UI in **German and English** (MatDesign docs/LANGUAGES.md): the system decides, the setting Sprache/Language (Allgemein) overrides it at the next start; code, comments and identifiers English. Called **ThixNote** until 1.1 (`LegacyInstallation` + `ThixNoteTakeover` take an installed ThixNote over; kept from then: the device
-client name `thixnote` at MatNote servers, the MatCloud app id `note`, the domain package `ThixNote.Domain`, the ProgIDs of 1.1 that an install removes),
+**MatNote server** (a standalone MatNote, its API for apps at `<server>/api/apps/v1`, signed in in the browser) or MatCloud; only the open one syncs. UI in **German and English** (MatDesign docs/LANGUAGES.md): the system decides, the setting Sprache/Language (Allgemein) overrides it at the next start; code, comments and identifiers English. Called **ThixNote** until 1.1 (`LegacyInstallation` + `ThixNoteTakeover` take an installed ThixNote over; kept from then: the MatCloud app id `note`, the domain package `ThixNote.Domain`, the ProgIDs of 1.1 that an install removes),
 before that **QuickNote** (`QuickNoteMigration`, the encryption magic `QNSEC1` stays for compatibility).
 
 Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop 0.6.1** (the desktop toolkit of MatDesign), CommunityToolkit.Mvvm,
