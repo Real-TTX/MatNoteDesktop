@@ -25,6 +25,21 @@ internal sealed record MatNotePerson(long Id, string Name);
 
 internal sealed record MatNoteServer(string Name, string Kind);
 
+/// <summary>
+/// A share of the person's own note or folder: <see cref="Kind"/> <c>person</c> (the sign-in name the owner typed and the display name) or <c>link</c> (its address,
+/// label, password yes/no, downloads, views); <see cref="Until"/> the last day (yyyy-MM-dd); <see cref="Title"/> only in the list of all shares.
+/// </summary>
+internal sealed record MatNoteShare(
+    long Id, string Kind, long? NoteId, long? FolderId, string? UserName, string? Name, string Permission, string? Until, bool HasPassword, bool AllowDownload,
+    string? Label, string? Url, int Views, string? Title);
+
+/// <summary>What others share with the person: folders as a tree (<see cref="MatNoteSharedFolder.ParentId"/> inside what is shared) and notes.</summary>
+internal sealed record MatNoteShared(List<MatNoteSharedFolder> Folders, List<MatNoteSharedNote> Notes);
+
+internal sealed record MatNoteSharedFolder(long Id, long? ParentId, string Name, string Owner, string Permission);
+
+internal sealed record MatNoteSharedNote(long Id, long? FolderId, string Title, string Type, string Owner, string Permission, string Revision);
+
 /// <summary>The start of a device sign-in: the code the person compares in the browser.</summary>
 public sealed record MatNoteDeviceStart(string DeviceCode, string UserCode, string VerificationUrl, int Interval, int ExpiresIn);
 
@@ -114,6 +129,23 @@ internal sealed class MatNoteClient : IDisposable
 
     public async Task DeleteFolderAsync(long id, CancellationToken ct) => await SendAsync<JsonElement?>(HttpMethod.Delete, $"folders/{id}", null, ct);
 
+    // ---- sharing (MatNote docs/APP-API.md; never a list of people) ----
+
+    public Task<MatNoteShared> SharedAsync(CancellationToken ct) => SendAsync<MatNoteShared>(HttpMethod.Get, "shared", null, ct);
+
+    public async Task<List<MatNoteShare>> SharesOfAsync(long? noteId, long? folderId, CancellationToken ct)
+        => (await SendAsync<SharesBody>(HttpMethod.Get, noteId is { } note ? $"notes/{note}/shares" : $"folders/{folderId}/shares", null, ct)).Shares;
+
+    /// <summary>Every share of the person's own notes and folders (a MatNote with the feature <c>myShares</c>).</summary>
+    public async Task<List<MatNoteShare>> MySharesAsync(CancellationToken ct) => (await SendAsync<SharesBody>(HttpMethod.Get, "shares", null, ct)).Shares;
+
+    public Task<MatNoteShare> CreateShareAsync(object body, CancellationToken ct) => SendAsync<MatNoteShare>(HttpMethod.Post, "shares", body, ct);
+
+    /// <summary>A change of a share: only what is in the body changes (<c>until: ""</c> = no end).</summary>
+    public Task<MatNoteShare> UpdateShareAsync(long id, object body, CancellationToken ct) => SendAsync<MatNoteShare>(HttpMethod.Put, $"shares/{id}", body, ct);
+
+    public async Task DeleteShareAsync(long id, CancellationToken ct) => await SendAsync<JsonElement?>(HttpMethod.Delete, $"shares/{id}", null, ct);
+
     /// <summary>The old keys of MatCloud's general sync and their new ids (MatCloud with MatNote's module; a standalone MatNote has none).</summary>
     public async Task<List<MatNoteLegacyId>> LegacyIdsAsync(CancellationToken ct)
     {
@@ -122,6 +154,8 @@ internal sealed class MatNoteClient : IDisposable
     }
 
     public void Dispose() => _http.Dispose();
+
+    private sealed record SharesBody(List<MatNoteShare> Shares);
 
     // ---- plumbing ----
 

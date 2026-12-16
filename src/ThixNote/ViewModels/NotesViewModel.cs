@@ -50,6 +50,9 @@ public sealed partial class NotesViewModel : ObservableObject
     /// <summary>The list next to the editor (wide) or over it (compact) is shown.</summary>
     [ObservableProperty] private bool isListOpen;
 
+    /// <summary>The open library is on a MatNote server: its notes and folders can be shared (MainWindow keeps it up to date).</summary>
+    [ObservableProperty] private bool canShare;
+
     [ObservableProperty] private int zoom;
     [ObservableProperty] private bool wordWrap;
 
@@ -73,6 +76,12 @@ public sealed partial class NotesViewModel : ObservableObject
 
     public string NotesFolder => SettingsService.NotesFolder;
     public bool ShowEmptyState => ActiveDocument is null;
+
+    /// <summary>"Freigeben" above the editor: a note is open and the library can share.</summary>
+    public bool ShowShareNote => CanShare && ActiveDocument is not null;
+
+    /// <summary>"Ordner freigeben" above the list: a folder is shown and the library can share.</summary>
+    public bool ShowShareFolder => CanShare && View.Kind == NotesViewKind.Folder;
     public bool IsActiveFavorite => ActiveDocument is not null && IsFavorite(ActiveDocument.FilePath);
     public bool ShowListEmpty => LibraryItems.Count == 0;
     public string ListEmptyText => SearchText.Trim().Length > 0 ? "Keine Notiz passt zur Suche." : View.Kind == NotesViewKind.Favorites ? "Noch keine Favoriten. Strg+D merkt eine Notiz vor." : "Noch keine Notizen hier.";
@@ -219,7 +228,17 @@ public sealed partial class NotesViewModel : ObservableObject
         RefreshLibrary();
     }
 
-    partial void OnViewChanged(NotesView value) => RefreshList();
+    partial void OnViewChanged(NotesView value)
+    {
+        OnPropertyChanged(nameof(ShowShareFolder));
+        RefreshList();
+    }
+
+    partial void OnCanShareChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowShareNote));
+        OnPropertyChanged(nameof(ShowShareFolder));
+    }
 
     partial void OnSearchTextChanged(string value) => RefreshList();
 
@@ -242,6 +261,7 @@ public sealed partial class NotesViewModel : ObservableObject
     partial void OnActiveDocumentChanged(DocumentViewModel? value)
     {
         OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(ShowShareNote));
         OnPropertyChanged(nameof(IsActiveFavorite));
         SyncListSelection();
         RememberTabs();

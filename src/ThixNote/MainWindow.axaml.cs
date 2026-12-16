@@ -23,7 +23,7 @@ namespace ThixNote;
 /// The main window. Everything works with the keyboard (Ctrl on Windows, Cmd on macOS):
 ///   N / T new note, O open, S save, W close the tab, Tab / Shift+Tab (or PageDown / PageUp) the next / previous tab,
 ///   F / K search, E preview, D favourite, L lock, B / I bold / italic, F2 rename, + / - / 0 zoom,
-///   1 / 2 Alle Notizen / Favoriten, "," settings, Shift+L the note list, Shift+B fold the menu, Shift+K the compact view,
+///   1 / 2 / 3 Alle Notizen / Favoriten / Geteilt, "," settings, Shift+L the note list, Shift+B fold the menu, Shift+K the compact view,
 ///   Esc ends the search.
 /// The chrome is MatDesktop's: MatTitleBar (DESK-03) with the tabs, as in Notepad, and MatNav (DESK-04). In the compact view
 /// and narrower than 900 px the window is a small editor like Notepad: no menu, the note list over the editor.
@@ -37,6 +37,8 @@ public partial class MainWindow : MatWindow
 
     private readonly Lazy<SettingsPage> _settings;
     private readonly Lazy<AboutPage> _about = new(() => new AboutPage());
+    private readonly Lazy<SharedPage> _shared;
+    private readonly MatNavItem _navShared;
     private readonly MatNavItem _navAll;
     private readonly MatNavItem _navFavorites;
     private readonly MatNavItem _navSettings;
@@ -69,6 +71,7 @@ public partial class MainWindow : MatWindow
 
         Notes = new NotesPage();
         _settings = new(() => new SettingsPage(Notes.ViewModel));
+        _shared = new(() => new SharedPage { EditShares = target => ShareDialog.ShowAsync(this, target) });
         TitleBar.Logo = Ui.Logo;
         TitleBar.WordMark = Ui.WordMark();
 
@@ -76,7 +79,9 @@ public partial class MainWindow : MatWindow
         _navAll = new MatNavItem("file-text", "Alle Notizen", Ui.Shortcut("1")) { IsCurrent = true };
         _navFavorites = new MatNavItem("star", "Favoriten", Ui.Shortcut("2"));
         _navSettings = new MatNavItem("settings", "Einstellungen", Ui.Shortcut(","));
-        Sidebar.Items.AddRange([_navAll, _navFavorites]);
+        _navShared = new MatNavItem("users", "Geteilt", Ui.Shortcut("3")) { IsVisible = false };
+        AutomationProperties.SetName(_navShared, "Geteilt");
+        Sidebar.Items.AddRange([_navAll, _navFavorites, _navShared]);
         Sidebar.Settings = _navSettings;
         Sidebar.Version = AppInfo.Version;
         Sidebar.Channel = AppInfo.Channel;
@@ -105,6 +110,7 @@ public partial class MainWindow : MatWindow
         notes.FoldersChanged += RebuildFolders;
         notes.PropertyChanged += OnNotesPropertyChanged;
         Notes.SettingsRequested += (_, _) => ShowSettings();
+        Notes.ShareRequested += (_, request) => _ = ShareAsync(request.Path, request.IsFolder);
         Notes.AboutRequested += (_, _) => ShowAbout();
         Notes.Tabs.TabList.SelectionChanged += (_, _) =>
         {
@@ -183,6 +189,9 @@ public partial class MainWindow : MatWindow
         };
     }
 
+    /// <summary>"Geteilt" in the menu (tests).</summary>
+    internal MatNavItem SharedNavItem => _navShared;
+
     /// <summary>The open library in the title bar (tests).</summary>
     internal Button LibraryButton => _libraryButton;
 
@@ -246,6 +255,51 @@ public partial class MainWindow : MatWindow
         _settings.Value.ShowTab(tab);
     }
 
+    /// <summary>"Geteilt": what others share with the person and what the person shares (a library on a MatNote server only).</summary>
+    public void ShowShared(string? tab = null)
+    {
+        if (!ShareService.IsAvailable)
+        {
+            ShowNotes();
+            return;
+        }
+
+        Sidebar.Select(_navShared);
+        var page = _shared.Value;
+        PageHost.Content = page;
+        page.ShowTab(tab);
+        _ = page.RefreshAsync();
+    }
+
+    /// <summary>The snapshots: the page Geteilt without asking a server (the snapshot fills it).</summary>
+    internal SharedPage ShowSharedForSnapshot()
+    {
+        Sidebar.Select(_navShared);
+        PageHost.Content = _shared.Value;
+        return _shared.Value;
+    }
+
+    /// <summary>"Freigeben" of a note or folder of the open library: the dialog, when the server has it already (else why not, in words).</summary>
+    public async Task ShareAsync(string path, bool isFolder)
+    {
+        ShareTarget target;
+        try
+        {
+            target = ShareService.TargetOf(path, isFolder);
+        }
+        catch (BusinessException exception)
+        {
+            await ConfirmDialog.ShowMessageAsync(this, "Freigeben", exception.Message);
+            return;
+        }
+
+        await ShareDialog.ShowAsync(this, target);
+        if (PageHost.Content is SharedPage shared)
+        {
+            await shared.RefreshAsync();
+        }
+    }
+
     public void ShowAbout()
     {
         Sidebar.Select(null);
@@ -298,6 +352,12 @@ public partial class MainWindow : MatWindow
         if (item == _navSettings)
         {
             ShowSettings();
+            return;
+        }
+
+        if (item == _navShared)
+        {
+            ShowShared();
             return;
         }
 
@@ -436,6 +496,15 @@ public partial class MainWindow : MatWindow
         {
             ToolTip.SetTip(_openFolderButton, $"Notizordner öffnen ({Notes.ViewModel.NotesFolder})");
         }
+
+        // sharing: a library on a MatNote server, connected
+        var canShare = ShareService.IsAvailable;
+        _navShared.IsVisible = canShare;
+        Notes.ViewModel.CanShare = canShare;
+        if (!canShare && PageHost.Content is SharedPage)
+        {
+            ShowNotes();
+        }
     }
 
     /// <summary>The libraries to switch to (the open one ticked), then "Verbindungen …" (Einstellungen › Verbindungen: a new library, Umbenennen, Trennen).</summary>
@@ -573,6 +642,20 @@ public partial class MainWindow : MatWindow
         }
 
         var shift = modifiers.HasFlag(KeyModifiers.Shift);
+        if (PageHost.Content is SharedPage shared)
+        {
+            // a shared note is open, not a tab: Ctrl+S saves it, the shortcuts of the tabs and the format bar stay off
+            e.Handled = (e.Key, shift) switch
+            {
+                (Key.S, false) => Act(() => _ = shared.SaveNowAsync()),
+                (Key.D1, false) => Act(() => OnNavInvoked(_navAll)),
+                (Key.D2, false) => Act(() => OnNavInvoked(_navFavorites)),
+                (Key.OemComma, false) => Act(() => ShowSettings()),
+                _ => false,
+            };
+            return;
+        }
+
         e.Handled = (e.Key, shift) switch
         {
             (Key.N or Key.T, false) => Run(notes.NewNoteCommand),
@@ -595,6 +678,7 @@ public partial class MainWindow : MatWindow
             (Key.D0 or Key.NumPad0, false) => Run(notes.ZoomResetCommand),
             (Key.D1, false) => Act(() => OnNavInvoked(_navAll)),
             (Key.D2, false) => Act(() => OnNavInvoked(_navFavorites)),
+            (Key.D3, false) when ShareService.IsAvailable => Act(() => ShowShared()),
             (Key.OemComma, false) => Act(() => ShowSettings()),
             _ => false,
         };

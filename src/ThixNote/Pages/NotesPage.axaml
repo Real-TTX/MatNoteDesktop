@@ -25,10 +25,16 @@
             <TextBlock Text="{Binding ListTitle}" Theme="{StaticResource MatText.PageTitle}" TextTrimming="CharacterEllipsis" />
             <TextBlock Text="{Binding ListSubtitle}" Theme="{StaticResource MatText.Muted}" />
           </StackPanel>
-          <Button Grid.Column="1" x:Name="NewNoteButton" Theme="{StaticResource MatButton.Primary}" VerticalAlignment="Top"
-                  Command="{Binding NewNoteCommand}">
-            <controls:IconLabel Icon="plus" Text="Neu" />
-          </Button>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+            <!-- "Ordner freigeben": a folder of a library on a MatNote server (ShareDialog) -->
+            <Button x:Name="ShareFolderButton" Theme="{StaticResource MatButton.Icon}" VerticalAlignment="Center" Click="OnShareFolderClick"
+                    IsVisible="{Binding ShowShareFolder}" AutomationProperties.Name="Ordner freigeben" ToolTip.Tip="Ordner freigeben">
+              <mat:MatIcon Icon="share" Size="16" />
+            </Button>
+            <Button x:Name="NewNoteButton" Theme="{StaticResource MatButton.Primary}" Command="{Binding NewNoteCommand}">
+              <controls:IconLabel Icon="plus" Text="Neu" />
+            </Button>
+          </StackPanel>
         </Grid>
         <TextBox Grid.Row="1" x:Name="ListSearch" Theme="{StaticResource MatSearchBox}" Margin="16,0,16,12" Watermark="Notizen durchsuchen"
                  Text="{Binding SearchText}" AutomationProperties.Name="Notizen durchsuchen" />
@@ -127,6 +133,10 @@
                 <controls:IconLabel x:Name="PreviewLabel" Icon="eye" Text="Vorschau" IsVisible="{Binding !ActiveDocument.IsPreview, FallbackValue=True}" />
                 <controls:IconLabel x:Name="EditLabel" Icon="edit" Text="Bearbeiten" IsVisible="{Binding ActiveDocument.IsPreview, FallbackValue=False}" />
               </Panel>
+            </Button>
+            <Button x:Name="ShareButton" Classes="format" Theme="{StaticResource MatButton.Ghost}" Click="OnShareNoteClick" AutomationProperties.Name="Freigeben"
+                    ToolTip.Tip="Freigeben" IsVisible="{Binding ShowShareNote}">
+              <mat:MatIcon Icon="share" Size="16" />
             </Button>
             <Button x:Name="FavoriteButton" Classes="format" Theme="{StaticResource MatButton.Ghost}" Command="{Binding ToggleFavoriteCommand}" AutomationProperties.Name="Favorit"
                     IsVisible="{Binding !ShowEmptyState}">

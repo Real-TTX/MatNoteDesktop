@@ -315,6 +315,27 @@ public static class SyncService
         }
     }
 
+    /// <summary>MatNote's API for the open library on a server (sharing, the notes shared with the person); the caller disposes it.</summary>
+    internal static MatNoteClient OpenServerClient()
+    {
+        AccessPolicy.EnsureCloudAllowed();
+        var cloud = SettingsService.Get().Cloud;
+        if (!cloud.IsConnected || cloud.Kind != CloudKind.MatNote || ReadToken(cloud) is not { } token)
+        {
+            throw new BusinessException("Freigaben gibt es für eine Bibliothek auf einem Server – diese ist nicht mit einem Server verbunden.");
+        }
+
+        return CreateMatNoteClient(cloud.ServerUrl, token);
+    }
+
+    /// <summary>The server no longer knows this device (a 401 outside the loop): signed out as the loop would.</summary>
+    internal static void DeviceRefused()
+    {
+        var cloud = SettingsService.Get().Cloud;
+        Stop();
+        SignedOut(cloud, "Dieses Gerät wurde in der Cloud entfernt – bitte neu anmelden.");
+    }
+
     /// <summary>The token of a connection leaves this computer (a library that is removed).</summary>
     internal static void ForgetToken(CloudSettings cloud)
     {
@@ -787,6 +808,8 @@ public static class SyncService
         cloud.IsConnected ? TokenStore.Read(AccountKey(cloud), cloud.ProtectedToken) : null;
 
     /// <summary>user@server (a MatNote server: matnote:user@server): the Keychain entry and the account the sync index belongs to.</summary>
+    internal static string AccountKeyOf(CloudSettings cloud) => AccountKey(cloud);
+
     private static string AccountKey(CloudSettings cloud) => cloud.Kind == CloudKind.MatNote ? $"matnote:{cloud.UserName}@{cloud.ServerUrl}" : $"{cloud.UserName}@{cloud.ServerUrl}";
 
     private static void SetStatus(SyncStatus status)

@@ -10,7 +10,10 @@ namespace ThixNote.Tests;
 /// <summary>
 /// A standalone MatNote server in memory (MatNote docs/APP-API.md, <c>/api/apps/v1</c>): the device sign-in (start, poll, allowed or refused in "the
 /// browser" by <see cref="Approve"/> / <see cref="Deny"/>), the change feed, notes and folders with their revisions (409 with <c>current</c>, 409
-/// <c>protected</c> for a text over a protected note), protect / unprotect, legacy ids and 401 for a disconnected device. One person.
+/// <c>protected</c> for a text over a protected note), protect / unprotect, legacy ids and 401 for a disconnected device. One person signs in; other people
+/// (<see cref="People"/>, by sign-in name) are only there to be shared with and to share with the person (<see cref="ShareWithAnna"/>,
+/// <see cref="ShareFolderWithAnna"/>): <c>shared</c>, the shares of a note or folder, <c>POST|PUT|DELETE shares</c> and <c>GET shares</c> (off with
+/// <see cref="HasMyShares"/> = an older MatNote).
 /// </summary>
 internal sealed class FakeMatNote : HttpMessageHandler
 {
@@ -36,6 +39,28 @@ internal sealed class FakeMatNote : HttpMessageHandler
         public string? Source { get; set; }
         public long Updated { get; set; }
         public bool Deleted { get; set; }
+
+        /// <summary>Somebody else's (their display name), shared with the person; null = the person's own.</summary>
+        public string? Owner { get; set; }
+
+        /// <summary>What the person may do with somebody else's note: read | edit.</summary>
+        public string Permission { get; set; } = "read";
+    }
+
+    /// <summary>A share of the person's own note or folder.</summary>
+    public sealed class Share
+    {
+        public long Id { get; init; }
+        public string Kind { get; init; } = "person";
+        public long? NoteId { get; init; }
+        public long? FolderId { get; init; }
+        public string? UserName { get; init; }
+        public string Permission { get; set; } = "read";
+        public string? Until { get; set; }
+        public string? Password { get; set; }
+        public bool AllowDownload { get; set; } = true;
+        public string? Label { get; set; }
+        public long Created { get; init; }
     }
 
     public sealed class Folder
@@ -45,6 +70,10 @@ internal sealed class FakeMatNote : HttpMessageHandler
         public string Name { get; set; } = string.Empty;
         public long Updated { get; set; }
         public bool Deleted { get; set; }
+
+        public string? Owner { get; set; }
+
+        public string Permission { get; set; } = "read";
     }
 
     private sealed class Code(string deviceCode, string userCode, string deviceName)
@@ -60,9 +89,18 @@ internal sealed class FakeMatNote : HttpMessageHandler
 
     public Dictionary<long, Folder> AllFolders { get; } = [];
 
-    public IEnumerable<Note> Notes => AllNotes.Values.Where(n => !n.Deleted);
+    /// <summary>The person's own notes (not in the trash).</summary>
+    public IEnumerable<Note> Notes => AllNotes.Values.Where(n => !n.Deleted && n.Owner is null);
 
-    public IEnumerable<Folder> Folders => AllFolders.Values.Where(f => !f.Deleted);
+    public IEnumerable<Folder> Folders => AllFolders.Values.Where(f => !f.Deleted && f.Owner is null);
+
+    /// <summary>The other people of the server: sign-in name → display name.</summary>
+    public Dictionary<string, string> People { get; } = new(StringComparer.Ordinal) { ["bea"] = "Bea Brandt", ["carl"] = "Carl" };
+
+    public List<Share> Shares { get; } = [];
+
+    /// <summary>The server has <c>GET shares</c> (feature myShares); off = an older MatNote.</summary>
+    public bool HasMyShares { get; set; } = true;
 
     /// <summary>What <c>legacy-ids</c> answers; null: 404 (an older MatNote).</summary>
     public List<(string Kind, string OldKey, long NewId)>? LegacyIds { get; set; } = [];
@@ -136,6 +174,28 @@ internal sealed class FakeMatNote : HttpMessageHandler
 
     public Note Find(string title) => Notes.Single(n => n.Title == title);
 
+    /// <summary>Somebody shares a note of theirs with the person.</summary>
+    public Note ShareWithAnna(string owner, string title, string content, string permission = "read", long? folderId = null, string type = "markdown")
+    {
+        lock (_gate)
+        {
+            var note = new Note { Id = ++_nextId, Title = title, Type = type, Content = content, FolderId = folderId, Owner = owner, Permission = permission, Updated = ++_clock };
+            AllNotes[note.Id] = note;
+            return note;
+        }
+    }
+
+    /// <summary>Somebody shares a folder of theirs with the person (its subfolders and notes come with it).</summary>
+    public Folder ShareFolderWithAnna(string owner, string name, string permission = "read", long? parentId = null)
+    {
+        lock (_gate)
+        {
+            var folder = new Folder { Id = ++_nextId, Name = name, ParentId = parentId, Owner = owner, Permission = permission, Updated = ++_clock };
+            AllFolders[folder.Id] = folder;
+            return folder;
+        }
+    }
+
     // ---- the API ----
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -179,8 +239,15 @@ internal sealed class FakeMatNote : HttpMessageHandler
                     person = new { id = PersonId, name = PersonName },
                     server = new { name = "notes.example.test", kind = "matnote" },
                     types = new[] { "markdown", "text", "protected" },
-                    features = new[] { "shares", "links", "sharedFolders" },
+                    features = HasMyShares ? new[] { "shares", "links", "sharedFolders", "myShares" } : new[] { "shares", "links", "sharedFolders" },
                 }),
+                ("GET", ["shared"]) => Shared(),
+                ("GET", ["notes", var id, "shares"]) => OwnNote(id) is { } own ? Answer(HttpStatusCode.OK, new { shares = SharesOf(own.Id, null) }) : NotFound(),
+                ("GET", ["folders", var id, "shares"]) => OwnFolder(id) is { } own ? Answer(HttpStatusCode.OK, new { shares = SharesOf(null, own.Id) }) : NotFound(),
+                ("GET", ["shares"]) => HasMyShares ? Answer(HttpStatusCode.OK, new { shares = MyShares() }) : NotFound(),
+                ("POST", ["shares"]) => CreateShare(body!),
+                ("PUT", ["shares", var id]) => UpdateShare(id, body!),
+                ("DELETE", ["shares", var id]) => DeleteShare(id),
                 ("GET", ["changes"]) => Changes(query["since"]),
                 ("GET", ["legacy-ids"]) => LegacyIds is null
                     ? Answer(HttpStatusCode.NotFound, new { error = "not_found" })
@@ -197,6 +264,150 @@ internal sealed class FakeMatNote : HttpMessageHandler
             };
         }
     }
+
+    // ---- sharing ----
+
+    private HttpResponseMessage Shared()
+    {
+        var folders = AllFolders.Values.Where(f => !f.Deleted && f.Owner is not null).ToList();
+        var ids = folders.Select(f => f.Id).ToHashSet();
+        return Answer(HttpStatusCode.OK, new
+        {
+            folders = folders.Select(f => new { id = f.Id, parentId = f.ParentId is { } p && ids.Contains(p) ? p : (long?)null, name = f.Name, owner = f.Owner, permission = f.Permission }),
+            notes = AllNotes.Values.Where(n => !n.Deleted && n.Owner is not null).Select(n => new
+            {
+                id = n.Id,
+                folderId = n.FolderId is { } f && ids.Contains(f) ? f : (long?)null,
+                title = n.Title,
+                type = n.Type,
+                owner = n.Owner,
+                permission = n.FolderId is { } folder && AllFolders.TryGetValue(folder, out var shared) ? shared.Permission : n.Permission,
+                revision = Text(n.Updated),
+            }),
+        });
+    }
+
+    private Note? OwnNote(string id) => Live(id) is { Owner: null } note ? note : null;
+
+    private Folder? OwnFolder(string id) => long.TryParse(id, out var value) && AllFolders.TryGetValue(value, out var folder) && !folder.Deleted && folder.Owner is null ? folder : null;
+
+    private IEnumerable<object> SharesOf(long? noteId, long? folderId)
+        => Shares.Where(s => s.NoteId == noteId && s.FolderId == folderId).OrderByDescending(s => s.Created).Select(s => ShareRecord(s, null)).ToList();
+
+    private IEnumerable<object> MyShares()
+        => Shares.Where(s => s.NoteId is { } n ? Live(n) is not null : AllFolders.TryGetValue(s.FolderId!.Value, out var f) && !f.Deleted)
+            .OrderByDescending(s => s.Created)
+            .Select(s => ShareRecord(s, s.NoteId is { } n ? AllNotes[n].Title : AllFolders[s.FolderId!.Value].Name))
+            .ToList();
+
+    private HttpResponseMessage CreateShare(JsonNode body)
+    {
+        var noteId = body["noteId"]?.GetValue<long?>();
+        var folderId = noteId is null ? body["folderId"]?.GetValue<long?>() : null;
+        if ((noteId is { } n && OwnNote(n.ToString(CultureInfo.InvariantCulture)) is null) || (folderId is { } f && OwnFolder(f.ToString(CultureInfo.InvariantCulture)) is null)
+            || (noteId is null && folderId is null))
+        {
+            return NotFound();
+        }
+
+        var kind = body["kind"]?.GetValue<string>();
+        var until = body["until"]?.GetValue<string>();
+        if (until is { Length: > 0 } && string.CompareOrdinal(until, DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) < 0)
+        {
+            return Invalid("until", "Der letzte Tag liegt in der Vergangenheit.");
+        }
+
+        if (kind == "person")
+        {
+            var userName = body["userName"]?.GetValue<string>()?.Trim() ?? string.Empty;
+            if (!People.ContainsKey(userName))
+            {
+                return Invalid("userName", "Mit diesem Namen lässt sich nicht teilen.");
+            }
+
+            var permission = body["permission"]?.GetValue<string>() == "edit" ? "edit" : "read";
+            if (Shares.FirstOrDefault(s => s.Kind == "person" && s.UserName == userName && s.NoteId == noteId && s.FolderId == folderId) is { } existing)
+            {
+                existing.Permission = permission;
+                existing.Until = until;
+                return Answer(HttpStatusCode.Created, ShareRecord(existing, null));
+            }
+
+            var share = new Share { Id = ++_nextId, Kind = "person", NoteId = noteId, FolderId = folderId, UserName = userName, Permission = permission, Until = until, Created = ++_clock };
+            Shares.Add(share);
+            return Answer(HttpStatusCode.Created, ShareRecord(share, null));
+        }
+
+        if (kind == "link")
+        {
+            var password = body["password"]?.GetValue<string>();
+            if (password is { Length: < 4 })
+            {
+                return Invalid("password", "Mindestens 4 Zeichen.");
+            }
+
+            var share = new Share
+            {
+                Id = ++_nextId, Kind = "link", NoteId = noteId, FolderId = folderId, Until = until, Password = password,
+                AllowDownload = body["allowDownload"]?.GetValue<bool>() ?? true, Label = body["label"]?.GetValue<string>(), Created = ++_clock,
+            };
+            Shares.Add(share);
+            return Answer(HttpStatusCode.Created, ShareRecord(share, null));
+        }
+
+        return Invalid("kind", "person oder link");
+    }
+
+    private HttpResponseMessage UpdateShare(string id, JsonNode body)
+    {
+        if (Shares.FirstOrDefault(s => s.Id.ToString(CultureInfo.InvariantCulture) == id) is not { } share)
+        {
+            return NotFound();
+        }
+
+        if (body["permission"]?.GetValue<string>() is { } permission)
+        {
+            share.Permission = permission == "edit" ? "edit" : "read";
+        }
+
+        if (body["until"]?.GetValue<string>() is { } until)
+        {
+            share.Until = until.Length == 0 ? null : until;
+        }
+
+        if (body["label"]?.GetValue<string>() is { } label)
+        {
+            share.Label = label;
+        }
+
+        return Answer(HttpStatusCode.OK, ShareRecord(share, null));
+    }
+
+    private HttpResponseMessage DeleteShare(string id)
+    {
+        var removed = Shares.RemoveAll(s => s.Id.ToString(CultureInfo.InvariantCulture) == id);
+        return removed == 0 ? NotFound() : new HttpResponseMessage(HttpStatusCode.NoContent);
+    }
+
+    private object ShareRecord(Share share, string? title) => new
+    {
+        id = share.Id,
+        kind = share.Kind,
+        noteId = share.NoteId,
+        folderId = share.FolderId,
+        userName = share.UserName,
+        name = share.UserName is { } user ? People[user] : null,
+        permission = share.Kind == "link" ? "read" : share.Permission,
+        until = share.Until,
+        hasPassword = share.Password is not null,
+        allowDownload = share.Kind == "link" && share.AllowDownload,
+        label = share.Label,
+        url = share.Kind == "link" ? $"https://notes.example.test/s/{share.Id}" : null,
+        views = 0,
+        title,
+    };
+
+    private static HttpResponseMessage Invalid(string field, string message) => Answer((HttpStatusCode)422, new { error = "invalid", field, message });
 
     private static string? SourceOf(string userAgent) => userAgent.Length == 0 ? null : "device";
 
@@ -250,8 +461,8 @@ internal sealed class FakeMatNote : HttpMessageHandler
     private HttpResponseMessage Changes(string? since)
     {
         var from = long.TryParse(since, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : 0;
-        var notes = AllNotes.Values.Where(n => n.Updated > from).OrderBy(n => n.Updated).ToList();
-        var folders = AllFolders.Values.Where(f => f.Updated > from).OrderBy(f => f.Updated).ToList();
+        var notes = AllNotes.Values.Where(n => n.Updated > from && n.Owner is null).OrderBy(n => n.Updated).ToList();
+        var folders = AllFolders.Values.Where(f => f.Updated > from && f.Owner is null).OrderBy(f => f.Updated).ToList();
         var last = notes.Select(n => n.Updated).Concat(folders.Select(f => f.Updated)).DefaultIfEmpty(from).Max();
         return Answer(HttpStatusCode.OK, new
         {
@@ -293,6 +504,11 @@ internal sealed class FakeMatNote : HttpMessageHandler
         if (Live(id) is not { } note)
         {
             return NotFound();
+        }
+
+        if (note.Owner is not null && Permission(note) != "edit")
+        {
+            return Answer(HttpStatusCode.Forbidden, new { error = "forbidden", message = "Nur zum Lesen freigegeben." });
         }
 
         if (Stale(note, body) is { } stale)
@@ -452,6 +668,8 @@ internal sealed class FakeMatNote : HttpMessageHandler
 
         return @base == Text(note.Updated) ? null : Answer(HttpStatusCode.Conflict, new { error = "conflict", message = "geändert", current = Record(note) });
     }
+
+    private string Permission(Note note) => note.FolderId is { } f && AllFolders.TryGetValue(f, out var folder) && folder.Owner is not null ? folder.Permission : note.Permission;
 
     private Note? Live(string id) => long.TryParse(id, out var value) ? Live(value) : null;
 

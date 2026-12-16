@@ -108,7 +108,7 @@ Administratoren können per Richtlinie eingreifen: Windows `HKLM\SOFTWARE\Polici
 | Strg+D | Favorit |
 | Strg+L | Verschlüsselte Notiz sperren |
 | Strg+Plus / Strg+Minus / Strg+0 | Text größer / kleiner / Originalgröße |
-| Strg+1 / Strg+2 | Alle Notizen / Favoriten |
+| Strg+1 / Strg+2 / Strg+3 | Alle Notizen / Favoriten / Geteilt (Bibliothek auf einem Server) |
 | Strg+Umschalt+L | Notizliste ein- und ausblenden |
 | Strg+Umschalt+B | Menü einklappen |
 | Strg+Umschalt+K | Kompaktansicht ein und aus |
@@ -122,6 +122,18 @@ Deine Notizen liegen in **Bibliotheken**, jede in einem eigenen Notizordner. Ein
 - Darunter stehen alle Bibliotheken: „Öffnen“, „Umbenennen“, „Trennen“ (die Bibliothek verschwindet aus ThixNote, ihr Ordner und ihre Notizen bleiben). „Neue Bibliothek …“ fragt nach Name, Ordner (er folgt dem Namen, z. B. „ThixNote Arbeit“ neben dem Notizordner) und wo die Notizen liegen. Auf einem Server oder in MatCloud folgt die Anmeldung gleich darunter.
 - Mit mehr als einer Bibliothek steht die geöffnete in der Titelleiste vor den Tabs. Ein Klick listet die anderen. Beim Wechsel werden alle Tabs gespeichert, die Tabs der verlassenen Bibliothek schließen sich.
 - Auf einem Server kommen Notizen vom Typ Markdown, Text und Geschützt als `.md`, `.txt` und `.txts` herunter. Andere Typen (Rich Text, Word …) bleiben auf dem Server.
+
+## Freigeben (Bibliothek auf einem Server)
+
+| Geteilt | Freigeben |
+|---|---|
+| ![Geteilt: links die Ordner und Notizen, die andere mit dir teilen, rechts eine Notiz von Bea zum Bearbeiten](docs/images/main-shared-light.png) | ![Freigeben: eine Person mit ihrem Anmeldenamen, ein Link mit Passwort und letztem Tag](docs/images/dialog-share-light.png) |
+
+Liegt die geöffnete Bibliothek auf einem MatNote-Server, teilt ThixNote wie MatNote im Browser:
+
+- **Freigeben:** der Knopf über dem Editor teilt die offene Notiz, „Ordner freigeben“ über der Liste den gezeigten Ordner. Eine Person nennst du mit ihrem Anmeldenamen, genau so geschrieben – MatNote zeigt nie eine Liste von Personen. Sie darf lesen oder bearbeiten. Ein Link geht ohne Konto, auf Wunsch mit Passwort, letztem Tag und ohne Herunterladen; er wird gleich kopiert.
+- **Geteilt › Mit mir geteilt** (Strg+3): was andere mit dir teilen, Ordner als Baum. Eine Notiz öffnet sich rechts und speichert sich wie ein Tab (Strg+S oder nach einer kurzen Pause). Hat sie inzwischen jemand anders geändert, wird nichts überschrieben; deine Fassung bleibt stehen. Notizen anderer werden nie Dateien in deinem Notizordner. Rich Text, Word und geschützte Notizen öffnen sich im Browser.
+- **Geteilt › Von mir geteilt:** alles, was du teilst – Link kopieren, Freigabe bearbeiten, beenden.
 
 ## Sync mit MatCloud
 

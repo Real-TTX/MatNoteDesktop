@@ -78,6 +78,9 @@ public partial class NotesPage : UserControl
 
     public event EventHandler? AboutRequested;
 
+    /// <summary>"Freigeben": the path of the note or folder, and whether it is a folder (MainWindow opens the dialog).</summary>
+    public event EventHandler<(string Path, bool IsFolder)>? ShareRequested;
+
     public NotesViewModel ViewModel { get; }
 
     /// <summary>The tabs; MainWindow shows them in its title bar, as Notepad does.</summary>
@@ -241,6 +244,23 @@ public partial class NotesPage : UserControl
 
     private void OnSettingsClick(object? sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
     private void OnAboutClick(object? sender, RoutedEventArgs e) => AboutRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnShareNoteClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel.ActiveDocument is { } document)
+        {
+            document.Save();
+            ShareRequested?.Invoke(this, (document.FilePath, false));
+        }
+    }
+
+    private void OnShareFolderClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel.View is { Kind: ViewModels.NotesViewKind.Folder, FolderPath: { } folder })
+        {
+            ShareRequested?.Invoke(this, (folder, true));
+        }
+    }
     private void OnHeading1Click(object? sender, RoutedEventArgs e) => PrefixLine("# ");
     private void OnHeading2Click(object? sender, RoutedEventArgs e) => PrefixLine("## ");
     private void OnHeading3Click(object? sender, RoutedEventArgs e) => PrefixLine("### ");

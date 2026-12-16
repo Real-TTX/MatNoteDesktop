@@ -41,14 +41,17 @@ only hides the window).
   `../MatCloud` on http://localhost:4950, an account with a password; it works in a folder of its own and signs both out at the end).
   `THIXNOTE_MATNOTE_URL` / `_TOKEN` enable `MatNoteEndToEndTests` (two computers against a real MatNote server, e.g. `dotnet run --project
   ../MatNote/src/MatNote`; the token of a device signed in once: `device/start`, allowed on /Account/Apps/Link, `device/poll`; the run's folder goes
-  into MatNote's trash at the end).
+  into MatNote's trash at the end); with `_SHARE_WITH` (the sign-in name of a second account) and `_TOKEN2` (a device token of it) also the sharing:
+  a person, a link, a folder, the other account reading and writing, a stale save refused, all stopped. A throwaway server: `MATNOTE_DB` on a throwaway
+  PostgreSQL, the setup and a second user in the browser, the two tokens as rows of `public."AppDevice"` (`TokenHash` = SHA-256 hex)).
 - Run: `dotnet run --project src/ThixNote`; with `THIXNOTE_DATA_DIR=<folder>` an instance of its own (settings, logs and the
   notes in `<folder>/Notizen`), which never meets the installed one.
 - **Snapshots:** `dotnet run --project src/ThixNote -- --snapshot docs/images` draws every window headless from the sample
   notes (`SampleNotes`), pinned clock 16.11.2026 14:32, version 1.1.0, ANNA-PC, light and dark: `setup-*`,
   `main-{notes,preview,locked,compact (the compact view),folded,settings,about}`, `main-settings-connections{-signin,-code,}` (Einstellungen ›
   Verbindungen with three libraries: the sign-in at a server, the code waiting for the browser, the open library connected – fixed values, no
-  server; `SettingsPage.DisplayPathForSnapshot` shows Anna's folders), `dialog-{password,rename}`,
+  server; `SettingsPage.DisplayPathForSnapshot` shows Anna's folders), `main-shared{,-mine}` (Geteilt: a note of Bea open, then "Von mir geteilt"),
+  `dialog-share` (Freigeben; both with fixed shares, no server), `dialog-{password,rename}`,
   `toast`. The README uses them; a new window or page goes into `Snapshot.cs`. No real path or note may show in a picture.
 - The Windows publish (win-x64) is a **trimmed** single file (`TrimMode=partial`, about 35 MB). `ThixNote.exe --self-test
   <report>` checks the published program (JSON, encryption, export, the cloud contract, sync index and
@@ -102,8 +105,15 @@ src/ThixNote.Core       (no UI) models, business layer (static classes), infrast
                         (matnote-state-<library>.json: keys, paths, folders, revisions – never a text), legacy-ids once; PUT with base, 409 -> the
                         server's note as the state of the refused push (NoteSync's conflict copy); a note this computer has as .txts that comes down
                         plain carries "unprotected":true – MatNote makes a note plain only through unprotect on purpose; 30 s between rounds),
-                        MatNoteClient (MatNote's API: device start / poll, me, changes, notes, protect / unprotect, folders, legacy-ids; errors are
-                        CloudExceptions, a 409 with current a MatNoteConflict),
+                        MatNoteClient (MatNote's API: device start / poll, me, changes, notes, protect / unprotect, folders, legacy-ids, shared,
+                        shares of a note / folder, all shares (GET shares, feature myShares), POST / PUT / DELETE shares; errors are CloudExceptions, a
+                        409 with current a MatNoteConflict),
+                        ShareService (sharing of a library on a MatNote server, docs/MATNOTE-CLIENT.md 5c.3: IsAvailable, FeaturesAsync (me, once per
+                        account), SharedWithMeAsync / OpenAsync / SaveAsync – notes of others read and written through the API with their revision,
+                        never files (D3), a stale save = SharedNoteChangedException with the note as it is now –; TargetOf = a note file or folder of
+                        the open library -> MatNote's id from the transport's state (not synced yet = a BusinessException); ShareWithPersonAsync
+                        (the exact sign-in name, never a list), CreateLinkAsync (LinkOptions), ChangePermissionAsync, StopAsync, SharedByMeAsync
+                        (with LocalPath); 401 signs out (SyncService.DeviceRefused), 422 at the fields ShareUserName / SharePassword / ShareUntil),
                         NoteSync (notes folder <-> general sync: collection "notes" key = GUID, data {path, content} or
                         {path, bytes = the encrypted .txts}, + "unprotected":true on the one push after "Schutz aufheben" of a
                         note the cloud has protected; "folders"; moves keep the key; conflict copy "Titel (Konflikt
@@ -149,7 +159,7 @@ src/ThixNote            (Avalonia app)
                         OnClosing: with "Anwendung ins Tray minimieren" on the X / Alt+F4 / Cmd+W only hide it (HideToTray, out of
                         the Dock), off it closes and App ends ThixNote; MatTitleBar (logo + word mark, the TABS of NotesPage; before them the open
                         library when there is more than one – a click lists the others and "Verbindungen …", OpenLibrary –), MatNav (Alle Notizen,
-                        Favoriten, the folders, Settings; foot: new folder, notes folder, the state of the open library's connection -> Einstellungen › Verbindungen;
+                        Favoriten, Geteilt (Ctrl+3; a library on a MatNote server only: RefreshLibrary sets it and NotesViewModel.CanShare), the folders, Settings; foot: new folder, notes folder, the state of the open library's connection -> Einstellungen › Verbindungen;
                         version = About), page host; hands the sync's NotesChanged to NotesViewModel; ALL shortcuts
                         (OnPreviewKeyDown); ApplyLayout switches to the Notepad layout (compact view, or below 900 px)
   Pages/                NotesPage (search + list of MatCardRow cards; editor: format bar – it sheds groups when narrow –, text,
@@ -162,20 +172,27 @@ src/ThixNote            (Avalonia app)
                         "Im Browser öffnen", "Trennen" (SyncService.DisconnectAsync) –, then a card per library (Öffnen, Umbenennen, Trennen =
                         LibraryService.Remove) and "Neue Bibliothek …" (name, folder following the name, where: this computer, a server,
                         MatCloud; made and opened, the sign-in follows)),
-                        AboutPage
+                        AboutPage, SharedPage (Geteilt: "Mit mir geteilt" – the shared folders as a tree, the notes in them or alone; a text opens at
+                        the right, editable when allowed, saved with Ctrl+S (MainWindow) or 2 s after the last change, a refused save keeps the text
+                        and the note chosen; other types: "Im Browser öffnen" – and "Von mir geteilt" – a card per share: copy the link,
+                        Freigabe bearbeiten, Beenden)
   LibraryWords          how a library is named (CONNECTIONS.md: "Bibliothek auf diesem Computer", "Bibliothek auf dem Server · host",
                         MatCloud), its icon (monitor, server, cloud)
   ViewModels/           NotesViewModel (list, view, search, tabs, commands; ApplySyncChanges: tabs follow the sync; OpenLibrary: every tab
                         saved, the tabs of the library left closed, then LibraryService.Open and the list of the other one), DocumentViewModel
                         (one tab: autosave, title from the first line, caret for the status bar, lock/unlock; tells SyncService
                         when it has unsaved changes), LibraryItemViewModel
-  Dialogs/              ConfirmDialog, TextInputDialog (rename, new folder), PasswordDialog, ProblemReportDialog
+  Dialogs/              ConfirmDialog, TextInputDialog (rename, new folder), PasswordDialog, ProblemReportDialog, ShareDialog ("Freigeben": people –
+                        Lesen / Bearbeiten, Beenden – and a new one by the sign-in name; links – copy, Beenden – and a new one with label, password,
+                        last day, downloads; opened by the share button of the format bar, "Ordner freigeben" above the list of a folder, and
+                        "Freigabe bearbeiten" on Geteilt)
   Setup/                ThixNoteSetup: MatSetupWindow for install (Welcome → Options → Progress → Finish), update and uninstall;
                         the switches of Options come from installer.json (file types: key "type:.ext", then "autostart", "tray" –
                         TrayBehavior's words –, "shortcut", "updates")
   Controls/             IconLabel, ActionBar, InfoBar, FormErrors (from ThixClip)
   Themes/               ThixNoteControls.axaml: tabs, the frameless editor, the bars – every value a MatDesktop resource
-tests/ThixNote.Tests    see above (FakeCloud = MatCloud in memory, SyncTests; FakeMatNote = a MatNote server in memory, MatNoteSyncTests)
+tests/ThixNote.Tests    see above (FakeCloud = MatCloud in memory, SyncTests; FakeMatNote = a MatNote server in memory with other people to share
+                        with and notes / folders they share with the person, MatNoteSyncTests)
 ```
 
 ## Conventions

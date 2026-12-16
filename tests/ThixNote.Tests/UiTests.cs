@@ -679,6 +679,133 @@ public sealed class UiTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void The_shared_page_reads_and_writes_notes_of_others_and_lists_the_shares_of_the_person()
+    {
+        using var data = new TestData();
+        var server = new FakeMatNote();
+        using var connection = ConnectToServer(server);
+        var apfel = server.ShareWithAnna("Bea Brandt", "Apfelkuchen", "# Apfelkuchen", "edit");
+        server.ShareWithAnna("Carl", "Budget", "<p>x</p>", type: "richtext");
+        var plan = NoteLibrary.CreateNote(data.NotesFolder, "Plan", "# Plan");
+        Task.Run(() => SyncService.SyncOnceAsync()).GetAwaiter().GetResult();
+        var target = ShareService.TargetOf(plan, isFolder: false);
+        Task.Run(() => ShareService.ShareWithPersonAsync(target, "bea", canEdit: true)).GetAwaiter().GetResult();
+
+        var window = Open(data);
+        Assert.True(window.SharedNavItem.IsVisible);
+        window.KeyPressQwerty(PhysicalKey.Digit3, CommandModifier);
+        var page = Assert.IsType<Pages.SharedPage>(window.PageHost.Content);
+        WaitUntil(window, () => page.WithMeList.Items.Count == 2 && page.ByMeList.Children.Count == 1);
+        Assert.Empty(Directory.GetFiles(data.NotesFolder, "Apfelkuchen*", SearchOption.AllDirectories));
+
+        // a note of Bea that Anna may edit: read from the server, written back with Ctrl+S
+        page.WithMeList.SelectedItem = page.WithMeList.Items.OfType<ListBoxItem>().Single(item => item.Tag is SharedNote { Title: "Apfelkuchen" });
+        WaitUntil(window, () => page.Editor.Text == "# Apfelkuchen");
+        Assert.False(page.Editor.IsReadOnly);
+        page.Editor.Focus();
+        page.Editor.CaretIndex = page.Editor.Text!.Length;
+        window.KeyTextInput(" mit Zimt");
+        window.KeyPressQwerty(PhysicalKey.S, CommandModifier);
+        WaitUntil(window, () => server.AllNotes[apfel.Id].Content == "# Apfelkuchen mit Zimt");
+        Assert.Equal("Gespeichert.", page.NoteMessage.Text);
+
+        // rich text opens in the browser
+        var budget = page.WithMeList.Items.OfType<ListBoxItem>().Single(item => item.Tag is SharedNote { Title: "Budget" });
+        page.WithMeList.SelectedItem = budget;
+        Settle(window);
+        Assert.False(page.Editor.IsVisible);
+
+        // changed by Bea meanwhile: Anna's next save is refused, her text stays, and so does the note (no other one opens over it)
+        page.WithMeList.SelectedItem = page.WithMeList.Items.OfType<ListBoxItem>().Single(item => item.Tag is SharedNote { Title: "Apfelkuchen" });
+        WaitUntil(window, () => page.Editor.IsVisible && page.Editor.Text == "# Apfelkuchen mit Zimt");
+        server.Edit(apfel.Id, note => note.Content = "Beas Fassung");
+        page.Editor.Focus();
+        page.Editor.CaretIndex = page.Editor.Text!.Length;
+        window.KeyTextInput("!");
+        window.KeyPressQwerty(PhysicalKey.S, CommandModifier);
+        WaitUntil(window, () => page.NoteMessage.Text?.Contains("inzwischen", StringComparison.Ordinal) == true);
+        Assert.Equal("Beas Fassung", server.AllNotes[apfel.Id].Content);
+        Assert.Equal("# Apfelkuchen mit Zimt!", page.Editor.Text);
+        page.WithMeList.SelectedItem = budget;
+        WaitUntil(window, () => page.WithMeList.SelectedItem != budget);
+        Assert.True(page.Editor.IsVisible);
+        Assert.Equal("# Apfelkuchen mit Zimt!", page.Editor.Text);
+        window.IsExiting = true;
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_share_dialog_names_a_person_exactly_and_makes_a_link()
+    {
+        using var data = new TestData();
+        var server = new FakeMatNote();
+        using var connection = ConnectToServer(server);
+        var plan = NoteLibrary.CreateNote(data.NotesFolder, "Plan", "# Plan");
+        Task.Run(() => SyncService.SyncOnceAsync()).GetAwaiter().GetResult();
+        var window = new MainWindow { Width = 1180, Height = 760 };
+        window.Show();
+        window.Notes.ViewModel.OpenFiles([plan]);
+        Settle(window);
+        Assert.True(window.Notes.ShareButton.IsVisible);
+
+        var dialog = Dialogs.ShareDialog.Create(ShareService.TargetOf(plan, isFolder: false));
+        _ = dialog.ShowDialog(window);
+        WaitUntil(window, () => dialog.UserNameBox.IsFocused);
+
+        // a name that is not exactly someone's: refused at the field, nobody listed
+        dialog.KeyTextInput("be");
+        dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        WaitUntil(window, () => FieldError(dialog, ShareService.UserNameField) is not null);
+        Assert.Empty(dialog.PeopleList.Children);
+
+        dialog.UserNameBox.Text = "bea";
+        dialog.PermissionChoice.SelectedIndex = 1;
+        Click(dialog.SharePersonButton);
+        WaitUntil(window, () => dialog.PeopleList.Children.Count == 1);
+        Assert.Null(FieldError(dialog, ShareService.UserNameField));
+        Assert.Equal(("bea", "edit"), (server.Shares.Single().UserName, server.Shares.Single().Permission));
+
+        // a link: a short password is refused at its field, then one with a password
+        dialog.PasswordBox.Text = "abc";
+        Click(dialog.CreateLinkButton);
+        WaitUntil(window, () => FieldError(dialog, ShareService.PasswordField) is not null);
+        dialog.PasswordBox.Text = "geheim";
+        dialog.LabelBox.Text = "Team";
+        Click(dialog.CreateLinkButton);
+        WaitUntil(window, () => dialog.LinkList.Children.Count == 1);
+        var link = server.Shares.Single(s => s.Kind == "link");
+        Assert.Equal(("geheim", "Team"), (link.Password, link.Label));
+        Assert.Equal("Link erstellt und kopiert.", dialog.Message.Text);
+
+        dialog.Close();
+        window.IsExiting = true;
+        window.Close();
+    }
+
+    /// <summary>The open library connected to the server in memory (signed in, allowed at once); disposing forgets the server.</summary>
+    private static IDisposable ConnectToServer(FakeMatNote server)
+    {
+        SyncService.HandlerForTests = () => server;
+        SyncService.ServerPollIntervalForTests = TimeSpan.FromMilliseconds(20);
+        ShareService.ResetForTests();
+        Task.Run(async () =>
+        {
+            var signIn = await SyncService.StartServerSignInAsync("https://notes.example.test", "ANNA-PC");
+            server.Approve(signIn.Start.UserCode);
+            await SyncService.FinishServerSignInAsync(signIn);
+        }).GetAwaiter().GetResult();
+        return new Forget(() => SyncService.ServerPollIntervalForTests = null);
+    }
+
+    private static string? FieldError(Avalonia.Controls.Control root, string field)
+        => root.GetVisualDescendants().OfType<MatFormField>().FirstOrDefault(f => Controls.FormErrors.GetField(f) == field)?.Error;
+
+    private sealed class Forget(Action action) : IDisposable
+    {
+        public void Dispose() => action();
+    }
+
     private static void Click(Avalonia.Controls.Button button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
 
     private static RawInputModifiers CommandModifier => OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;

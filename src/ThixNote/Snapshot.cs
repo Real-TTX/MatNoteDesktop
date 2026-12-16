@@ -46,7 +46,7 @@ internal static class Snapshot
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
         "main-notes", "main-preview", "main-locked", "main-compact", "main-folded", "main-settings",
         "main-settings-connections-signin", "main-settings-connections-code", "main-settings-connections", "main-about",
-        "dialog-password", "dialog-rename", "toast",
+        "main-shared", "main-shared-mine", "dialog-password", "dialog-rename", "dialog-share", "toast",
     ];
 
     /// <summary>Every file a snapshot writes.</summary>
@@ -343,11 +343,51 @@ internal static class Snapshot
         SyncService.ShowStatusForSnapshot(new SyncStatus(CloudState.Online, "Synchronisiert", Moment.AddMinutes(-1)));
         Settle(window);
         Save(window, folder, $"main-settings-connections-{theme}.png", report);
+        RenderSharing(window, folder, theme, report);
 
         ForgetCloud();
         window.RefreshLibrary();
         settings.ShowLinkCodeForSnapshot(null);
         settings.ShowTab(Pages.SettingsPage.GeneralTab);
+        Settle(window);
+    }
+
+    /// <summary>
+    /// Geteilt (a note of Bea open, then "Von mir geteilt") and the dialog Freigeben, with the open library on a server: fixed shares and people, no server.
+    /// </summary>
+    private static void RenderSharing(MainWindow window, string folder, string theme, SnapshotReport report)
+    {
+        window.RefreshLibrary();
+        var withMe = new SharedWithMe(
+            [new SharedFolder(41, null, "Rezepte", "Bea Brandt", CanEdit: true)],
+            [
+                new SharedNote(51, 41, "Apfelkuchen", "markdown", "Bea Brandt", CanEdit: true),
+                new SharedNote(52, 41, "Linsensuppe", "markdown", "Bea Brandt", CanEdit: true),
+                new SharedNote(53, null, "Teamregeln", "markdown", "Carl Weber", CanEdit: false),
+                new SharedNote(54, null, "Budget 2027", "richtext", "Carl Weber", CanEdit: false),
+            ]);
+        var open = new SharedNoteText(51, "Apfelkuchen", "markdown",
+            "# Apfelkuchen\n\n## Zutaten\n\n- 200 g Mehl\n- 100 g Butter\n- 80 g Zucker\n- 4 Äpfel\n- 1 TL Zimt\n\n## Zubereitung\n\n1. Teig kneten und 30 Minuten kühlen.\n2. Äpfel schälen und in Spalten schneiden.\n3. Bei 180 °C etwa 45 Minuten backen.",
+            "1", CanEdit: true);
+        var bea = new NoteShare(61, false, 11, null, "bea", "Bea Brandt", CanEdit: true, null, false, false, null, null, 0, "Projektplan Q1", NotesFolder + @"\Projektplan Q1.md");
+        var team = new NoteShare(62, true, 11, null, null, null, CanEdit: false, new DateOnly(2026, 12, 23), HasPassword: true, AllowDownload: true, "Team",
+            "https://notes.example.com/s/7f3k-q9wd", 3, "Projektplan Q1", NotesFolder + @"\Projektplan Q1.md");
+        var carl = new NoteShare(63, false, null, 21, "carl", "Carl Weber", CanEdit: false, null, false, false, null, null, 0, "Arbeit", NotesFolder + @"\Arbeit");
+        var shared = window.ShowSharedForSnapshot();
+        shared.ShowTab(Pages.SharedPage.WithMeTab);
+        shared.ShowForSnapshot(withMe, open, [team, carl, bea]);
+        Settle(window, waitLonger: true);
+        Save(window, folder, $"main-shared-{theme}.png", report);
+        shared.ShowTab(Pages.SharedPage.ByMeTab);
+        Settle(window);
+        Save(window, folder, $"main-shared-mine-{theme}.png", report);
+        shared.ShowTab(Pages.SharedPage.WithMeTab);
+
+        var dialog = ShareDialog.ForSnapshot(new ShareTarget(11, null, "Projektplan Q1"), [team, bea]);
+        _ = dialog.ShowDialog(window);
+        Settle(dialog);
+        Save(dialog, folder, $"dialog-share-{theme}.png", report);
+        dialog.Close();
         Settle(window);
     }
 

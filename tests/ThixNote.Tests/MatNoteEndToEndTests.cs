@@ -1,17 +1,21 @@
 using ThixNote.Core.Business;
 using ThixNote.Core.Infrastructure;
+using ThixNote.Core.Models;
 
 namespace ThixNote.Tests;
 
 /// <summary>
 /// Two computers against a REAL MatNote server (e.g. <c>dotnet run --project ../MatNote/src/MatNote</c>): runs only when <c>THIXNOTE_MATNOTE_URL</c> names
 /// the server and <c>THIXNOTE_MATNOTE_TOKEN</c> a device token of an account (signed in once in the browser: <c>device/start</c>, allowed on
-/// /Account/Apps/Link, <c>device/poll</c>). Everything happens in a folder of its own, which goes into MatNote's trash at the end.
+/// /Account/Apps/Link, <c>device/poll</c>). Everything happens in a folder of its own, which goes into MatNote's trash at the end. Sharing also needs a second
+/// account: <c>THIXNOTE_MATNOTE_SHARE_WITH</c> = its sign-in name, <c>THIXNOTE_MATNOTE_TOKEN2</c> = a device token of it.
 /// </summary>
 public sealed class MatNoteEndToEndTests : IDisposable
 {
     private static readonly string? Url = Environment.GetEnvironmentVariable("THIXNOTE_MATNOTE_URL");
     private static readonly string? Token = Environment.GetEnvironmentVariable("THIXNOTE_MATNOTE_TOKEN");
+    private static readonly string? ShareWith = Environment.GetEnvironmentVariable("THIXNOTE_MATNOTE_SHARE_WITH");
+    private static readonly string? Token2 = Environment.GetEnvironmentVariable("THIXNOTE_MATNOTE_TOKEN2");
 
     private readonly TestData _data = new();
 
@@ -133,12 +137,111 @@ public sealed class MatNoteEndToEndTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Sharing_from_the_desktop_works_with_a_real_MatNote()
+    {
+        if (string.IsNullOrEmpty(Url) || string.IsNullOrEmpty(Token) || string.IsNullOrEmpty(ShareWith) || string.IsNullOrEmpty(Token2))
+        {
+            return; // no server with two accounts configured
+        }
+
+        SyncService.HandlerForTests = null;
+        ShareService.ResetForTests();
+        var run = "E2E-" + Guid.NewGuid().ToString("N")[..8];
+        var anna = new Computer(Path.Combine(_data.Folder, "anna"), run + "-Anna");
+        var other = new Computer(Path.Combine(_data.Folder, "other"), run + "-Other", Token2);
+        try
+        {
+            anna.Use();
+            var folder = Path.Combine(anna.Notes, run);
+            Directory.CreateDirectory(folder);
+            var recipe = NoteLibrary.CreateNote(folder, "Rezept", "# Rezept");
+            var inside = Path.Combine(folder, "Ordner");
+            Directory.CreateDirectory(inside);
+            NoteLibrary.CreateNote(inside, "Drin", "im Ordner");
+            await anna.ConnectAsync();
+            await anna.SyncAsync();
+            Assert.Contains("myShares", await ShareService.FeaturesAsync());
+
+            // a person by the exact name (an unknown one refused at the field), a link with a password, a folder read only
+            var note = ShareService.TargetOf(recipe, isFolder: false);
+            Assert.Equal(ShareService.UserNameField, (await Assert.ThrowsAsync<BusinessException>(() => ShareService.ShareWithPersonAsync(note, "niemand-" + run, canEdit: false))).Field);
+            var person = await ShareService.ShareWithPersonAsync(note, ShareWith, canEdit: true);
+            var link = await ShareService.CreateLinkAsync(note, new LinkOptions("geheim-42", DateOnly.FromDateTime(DateTime.Now).AddDays(3), AllowDownload: false, Label: run));
+            Assert.True(link.HasPassword);
+            Assert.StartsWith("http", link.Url, StringComparison.Ordinal);
+            var folderShare = await ShareService.ShareWithPersonAsync(ShareService.TargetOf(inside, isFolder: true), ShareWith, canEdit: false);
+            Assert.Equal(2, (await ShareService.SharesOfAsync(note)).Count);
+            var mine = (await ShareService.SharedByMeAsync()).Where(s => s.Id == person.Id || s.Id == link.Id || s.Id == folderShare.Id).ToList();
+            Assert.Equal(3, mine.Count);
+            Assert.Equal(Path.GetFullPath(recipe), mine.Single(s => s.Id == person.Id).LocalPath);
+            Assert.Equal(Path.GetFullPath(inside), mine.Single(s => s.Id == folderShare.Id).LocalPath);
+
+            // the other account sees the note (may edit) and the folder with its note (read only), and writes the note
+            await other.ConnectAsync();
+            var shared = await ShareService.SharedWithMeAsync();
+            var sharedRecipe = shared.Notes.Single(n => n.Id == note.NoteId);
+            Assert.True(sharedRecipe.CanEdit);
+            var sharedFolder = shared.Folders.Single(f => f.Id == folderShare.FolderId);
+            Assert.False(sharedFolder.CanEdit);
+            Assert.Contains(shared.Notes, n => n.FolderId == sharedFolder.Id && n.Title == "Drin" && !n.CanEdit);
+            var opened = await ShareService.OpenAsync(sharedRecipe);
+            Assert.Equal("# Rezept", opened.Text);
+            var saved = await ShareService.SaveAsync(opened, "# Rezept\n\nvon der anderen Person");
+
+            // it reaches Anna's file; Anna's next change makes the other's stale save a refusal, not an overwrite
+            await anna.SyncAsync();
+            Assert.Equal("# Rezept\n\nvon der anderen Person", File.ReadAllText(recipe));
+            NoteContent.Write(recipe, "# Rezept\n\nvon Anna");
+            await anna.SyncAsync();
+            other.Use();
+            var refused = await Assert.ThrowsAsync<SharedNoteChangedException>(() => ShareService.SaveAsync(saved, "zu spät"));
+            Assert.Equal("# Rezept\n\nvon Anna", refused.Current.Text);
+
+            // stopped: gone for the other account
+            anna.Use();
+            foreach (var share in new[] { person, link, folderShare })
+            {
+                await ShareService.StopAsync(share);
+            }
+
+            other.Use();
+            var after = await ShareService.SharedWithMeAsync();
+            Assert.DoesNotContain(after.Notes, n => n.Id == note.NoteId);
+            Assert.DoesNotContain(after.Folders, f => f.Id == folderShare.FolderId);
+        }
+        finally
+        {
+            anna.Use();
+            if (SyncService.IsConnected)
+            {
+                var folder = Path.Combine(anna.Notes, run);
+                foreach (var file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+                {
+                    NoteLibrary.MoveToTrash(file);
+                }
+
+                Directory.Delete(folder, recursive: true);
+                await anna.SyncAsync();
+            }
+
+            foreach (var computer in new[] { anna, other })
+            {
+                computer.Use();
+                if (SyncService.IsConnected)
+                {
+                    await SyncService.DisconnectAsync();
+                }
+            }
+        }
+    }
+
     private static string Snapshot(string folder)
         => string.Join("\n", Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
             .Select(f => Path.GetRelativePath(folder, f) + "=" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)))));
 
     /// <summary>One computer: its own data folder (settings with the token, the sync index, the transport's state) and notes folder.</summary>
-    private sealed class Computer(string folder, string name)
+    private sealed class Computer(string folder, string name, string? token = null)
     {
         public string Notes => Path.Combine(folder, "Notizen");
 
@@ -153,7 +256,7 @@ public sealed class MatNoteEndToEndTests : IDisposable
         public async Task ConnectAsync()
         {
             Use();
-            await SyncService.ConnectServerAsync(SyncService.NormalizeServerUrl(Url), name, Token!);
+            await SyncService.ConnectServerAsync(SyncService.NormalizeServerUrl(Url), name, token ?? Token!);
         }
 
         public async Task SyncAsync()

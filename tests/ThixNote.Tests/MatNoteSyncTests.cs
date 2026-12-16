@@ -23,6 +23,7 @@ public sealed class MatNoteSyncTests : IDisposable
     {
         SyncService.HandlerForTests = () => _server;
         SyncService.ServerPollIntervalForTests = TimeSpan.FromMilliseconds(20);
+        ShareService.ResetForTests();
         _anna = new Device(this, Path.Combine(_data.Folder, "anna-pc"), "ANNA-PC");
         _laptop = new Device(this, Path.Combine(_data.Folder, "laptop"), "LAPTOP");
     }
@@ -385,6 +386,117 @@ public sealed class MatNoteSyncTests : IDisposable
         Assert.True(NoteLibrary.IsInFolder(_anna.Notes, Path.Combine(_anna.Notes, "Ordner", "a.md")));
         Assert.False(NoteLibrary.IsInFolder(_anna.Notes, _anna.Notes + " Arbeit" + Path.DirectorySeparatorChar + "a.md"));
         Assert.False(NoteLibrary.IsInFolder(_anna.Notes, _anna.Notes));
+    }
+
+    [Fact]
+    public async Task Notes_shared_with_the_person_are_read_and_written_on_the_server_and_never_become_files()
+    {
+        await _anna.ConnectAsync();
+        NoteLibrary.CreateNote(_anna.Notes, "Eigene", "meins");
+        await _anna.SyncAsync();
+        var rezepte = _server.ShareFolderWithAnna("Bea Brandt", "Rezepte", "edit");
+        var kuchen = _server.ShareFolderWithAnna("Bea Brandt", "Kuchen", "edit", rezepte.Id);
+        var apfel = _server.ShareWithAnna("Bea Brandt", "Apfelkuchen", "# Apfelkuchen", folderId: kuchen.Id);
+        var regeln = _server.ShareWithAnna("Carl", "Regeln", "Lesen ja, schreiben nein");
+        _server.ShareWithAnna("Carl", "Budget", "<p>x</p>", type: "richtext");
+
+        var shared = await ShareService.SharedWithMeAsync();
+        Assert.Equal(2, shared.Folders.Count);
+        Assert.Null(shared.Folders.Single(f => f.Name == "Rezepte").ParentId);
+        Assert.Equal(rezepte.Id, shared.Folders.Single(f => f.Name == "Kuchen").ParentId);
+        Assert.Equal(3, shared.Notes.Count);
+        var apfelShared = shared.Notes.Single(n => n.Title == "Apfelkuchen");
+        Assert.Equal((kuchen.Id, "Bea Brandt", true), (apfelShared.FolderId!.Value, apfelShared.Owner, apfelShared.CanEdit));
+        Assert.False(shared.Notes.Single(n => n.Title == "Budget").OpensHere);
+        Assert.False(shared.Notes.Single(n => n.Title == "Regeln").CanEdit);
+
+        // never in the notes folder, never in the sync
+        await _anna.SyncAsync();
+        Assert.Equal(["Eigene.md"], Directory.GetFiles(_anna.Notes, "*", SearchOption.AllDirectories).Select(Path.GetFileName));
+
+        // written with the revision it was opened at; a change of somebody else meanwhile is never overwritten
+        var opened = await ShareService.OpenAsync(apfelShared);
+        Assert.Equal("# Apfelkuchen", opened.Text);
+        var saved = await ShareService.SaveAsync(opened, "# Apfelkuchen\n\n200 g Mehl");
+        Assert.Equal("# Apfelkuchen\n\n200 g Mehl", _server.AllNotes[apfel.Id].Content);
+        _server.Edit(apfel.Id, n => n.Content = "Beas Fassung");
+        var changed = await Assert.ThrowsAsync<SharedNoteChangedException>(() => ShareService.SaveAsync(saved, "meine Fassung"));
+        Assert.Equal("Beas Fassung", changed.Current.Text);
+        Assert.Equal("Beas Fassung", _server.AllNotes[apfel.Id].Content);
+
+        // read only stays read only
+        var readOnly = await ShareService.OpenAsync(shared.Notes.Single(n => n.Title == "Regeln"));
+        await Assert.ThrowsAsync<BusinessException>(() => ShareService.SaveAsync(readOnly, "doch"));
+        Assert.Equal("Lesen ja, schreiben nein", _server.AllNotes[regeln.Id].Content);
+        await Assert.ThrowsAsync<BusinessException>(() => ShareService.OpenAsync(shared.Notes.Single(n => n.Title == "Budget")));
+    }
+
+    [Fact]
+    public async Task The_person_shares_own_notes_and_folders_by_the_exact_name_and_by_link()
+    {
+        await _anna.ConnectAsync();
+        var plan = NoteLibrary.CreateNote(_anna.Notes, "Plan", "# Plan");
+        var arbeit = NoteLibrary.CreateFolder(_anna.Notes, "Arbeit");
+        await _anna.SyncAsync();
+        var waiting = NoteLibrary.CreateNote(_anna.Notes, "Noch nicht oben", "x");
+        Assert.True(ShareService.IsAvailable);
+
+        var note = ShareService.TargetOf(plan, isFolder: false);
+        Assert.Equal((_server.Find("Plan").Id, "Plan"), (note.NoteId!.Value, note.Name));
+        var folder = ShareService.TargetOf(arbeit, isFolder: true);
+        Assert.Equal(_server.Folders.Single(f => f.Name == "Arbeit").Id, folder.FolderId);
+        Assert.Throws<BusinessException>(() => ShareService.TargetOf(waiting, isFolder: false));
+        Assert.Throws<BusinessException>(() => ShareService.TargetOf(Path.Combine(_data.Folder, "woanders.md"), isFolder: false));
+
+        // a person by the exact sign-in name: an unknown one is refused at the field, the same person again changes their share
+        Assert.Equal(ShareService.UserNameField, (await Assert.ThrowsAsync<BusinessException>(() => ShareService.ShareWithPersonAsync(note, "be", canEdit: false))).Field);
+        Assert.Equal(ShareService.UserNameField, (await Assert.ThrowsAsync<BusinessException>(() => ShareService.ShareWithPersonAsync(note, "  ", canEdit: false))).Field);
+        var bea = await ShareService.ShareWithPersonAsync(note, " bea ", canEdit: true);
+        Assert.Equal(("Bea Brandt (bea)", true, false), (bea.Who, bea.CanEdit, bea.IsLink));
+        var again = await ShareService.ShareWithPersonAsync(note, "bea", canEdit: false);
+        Assert.Equal(bea.Id, again.Id);
+        Assert.False(again.CanEdit);
+
+        // a link: a short password and a day gone by are refused at their fields
+        var yesterday = DateOnly.FromDateTime(DateTime.Now).AddDays(-1);
+        Assert.Equal(ShareService.PasswordField, (await Assert.ThrowsAsync<BusinessException>(() => ShareService.CreateLinkAsync(note, new LinkOptions(Password: "abc")))).Field);
+        Assert.Equal(ShareService.UntilField, (await Assert.ThrowsAsync<BusinessException>(() => ShareService.CreateLinkAsync(note, new LinkOptions(Until: yesterday)))).Field);
+        var nextWeek = DateOnly.FromDateTime(DateTime.Now).AddDays(7);
+        var link = await ShareService.CreateLinkAsync(note, new LinkOptions("geheim", nextWeek, AllowDownload: false, Label: "Team"));
+        Assert.Equal((true, true, false, nextWeek, "Link „Team“"), (link.IsLink, link.HasPassword, link.AllowDownload, link.Until, link.Who));
+        Assert.StartsWith("https://notes.example.test/s/", link.Url, StringComparison.Ordinal);
+        var carl = await ShareService.ShareWithPersonAsync(folder, "carl", canEdit: true, nextWeek);
+
+        Assert.Equal([link.Id, bea.Id], (await ShareService.SharesOfAsync(note)).Select(s => s.Id));
+        Assert.True((await ShareService.ChangePermissionAsync(again, canEdit: true)).CanEdit);
+
+        // "Von mir geteilt": all of them, newest first, with where they are here
+        var mine = await ShareService.SharedByMeAsync();
+        Assert.Equal([carl.Id, link.Id, bea.Id], mine.Select(s => s.Id));
+        Assert.Equal(("Arbeit", Path.GetFullPath(arbeit)), (mine[0].Title, mine[0].LocalPath));
+        Assert.Equal(("Plan", Path.GetFullPath(plan)), (mine[1].Title, mine[1].LocalPath));
+
+        await ShareService.StopAsync(link);
+        Assert.Equal([bea.Id], (await ShareService.SharesOfAsync(note)).Select(s => s.Id));
+
+        // an older MatNote has no list of all shares
+        _server.HasMyShares = false;
+        ShareService.ResetForTests();
+        Assert.Empty(await ShareService.SharedByMeAsync());
+    }
+
+    [Fact]
+    public async Task Sharing_needs_a_library_on_a_server_that_still_knows_this_device()
+    {
+        _anna.Use();
+        Assert.False(ShareService.IsAvailable);
+        await Assert.ThrowsAsync<BusinessException>(() => ShareService.SharedWithMeAsync());
+
+        await _anna.ConnectAsync();
+        _server.DisconnectAll();
+        await Assert.ThrowsAsync<BusinessException>(() => ShareService.SharedWithMeAsync());
+        Assert.False(SettingsService.Get().Cloud.IsConnected);
+        Assert.Equal(CloudState.SignedOut, SyncService.Status.State);
     }
 
     /// <summary>One computer: its data folder (settings, index, state) and its notes folder.</summary>
