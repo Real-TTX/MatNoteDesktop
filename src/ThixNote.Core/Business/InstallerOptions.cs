@@ -192,24 +192,6 @@ public static class InstallerOptions
             }
         }
 
-        if (Config.MinimizeToTray is not null && choices.MinimizeToTray is { } tray)
-        {
-            try
-            {
-                if (SettingsService.Get().MinimizeToTray != tray)
-                {
-                    SettingsService.Update(settings => settings with { MinimizeToTray = tray });
-                }
-
-                log(tray ? "Läuft nach dem Schließen im Tray weiter" : "Kein Symbol im Tray, Schließen beendet");
-            }
-            catch (BusinessException exception)
-            {
-                // a configuration locked by policy keeps its value
-                log(exception.Message);
-            }
-        }
-
         if (Config.FileTypes.Count > 0 && choices.FileTypes is { } wanted)
         {
             var associate = Config.FileTypes.Where(type => wanted.Contains(type.Extension, StringComparer.OrdinalIgnoreCase)).ToList();
