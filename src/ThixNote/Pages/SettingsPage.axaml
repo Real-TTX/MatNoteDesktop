@@ -30,6 +30,7 @@
                   <ComboBoxItem Content="Dunkel" />
                 </ComboBox>
               </mat:MatSettingRow>
+              <mat:MatLanguageRow x:Name="LanguageRow" />
               <mat:MatSettingRow x:Name="NotesFolderRow" Title="Notizordner" Description="Jede Notiz ist eine Datei in diesem Ordner, Unterordner sind Ordner.">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Button x:Name="ChangeFolderButton" Click="OnChangeFolderClick">

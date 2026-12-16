@@ -66,6 +66,8 @@ public partial class SettingsPage : UserControl
         });
         TrayRow.Description = TrayBehavior.Description;
         TraySwitch.IsCheckedChanged += (_, _) => Apply(() => SettingsService.Update(settings => settings with { MinimizeToTray = TraySwitch.IsChecked == true }));
+        LanguageRow.LanguageChanged += (_, language) => Apply(() => SettingsService.Update(settings => settings with { Language = language }));
+        LanguageRow.RestartRequested += (_, _) => App.Instance.Restart();
         ThemeChoice.SelectionChanged += (_, _) => Apply(() => SettingsService.Update(settings => settings with { Theme = (ThemeChoice)Math.Max(0, ThemeChoice.SelectedIndex) }));
         WordWrapSwitch.IsCheckedChanged += (_, _) => Apply(() => _notes.WordWrap = WordWrapSwitch.IsChecked == true);
         CompactModeSwitch.IsCheckedChanged += (_, _) => Apply(() => _notes.IsCompactMode = CompactModeSwitch.IsChecked == true);
@@ -132,11 +134,12 @@ public partial class SettingsPage : UserControl
             TraySwitch.IsChecked = settings.MinimizeToTray;
             TraySwitch.IsEnabled = !locked;
             ThemeChoice.SelectedIndex = (int)settings.Theme;
+            LanguageRow.Show(settings.Language);
             WordWrapSwitch.IsChecked = _notes.WordWrap;
             CompactModeSwitch.IsChecked = _notes.IsCompactMode;
             ZoomText.Text = _notes.ZoomText;
             NotesFolderRow.Description = DisplayPathForSnapshot?.Invoke(SettingsService.NotesFolder) ?? SettingsService.NotesFolder;
-            ThemeChoice.IsEnabled = ChangeFolderButton.IsEnabled = !locked;
+            ThemeChoice.IsEnabled = LanguageRow.IsEnabled = ChangeFolderButton.IsEnabled = !locked;
 
             InstalledVersionText.Text = MatVersion.Format(AppInfo.Version, AppInfo.Channel);
             ChannelText.Text = AppInfo.Channel switch

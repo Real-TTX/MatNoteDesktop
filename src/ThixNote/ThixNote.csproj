@@ -78,6 +78,7 @@
 
   <ItemGroup>
     <Using Include="ThixNote.Domain" />
+    <Using Include="MatDesktop.MatLanguage" Static="true" />
   </ItemGroup>
 
 </Project>

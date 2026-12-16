@@ -56,8 +56,8 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
 
-        // ThixNote speaks German, the texts of MatDesktop (title bar, menu, setup) too.
-        MatText.Language = "de";
+        // German or English (the system, or the setting Language): MatDesktop's texts, the windows and the core library follow this one choice.
+        ApplyLanguage(LanguageForTests ?? SettingsService.Get().Language);
         MatTheme.Install(this, new MatThemeOptions(Accent, AccentText: AccentText) { Icon = Ui.AppIcon });
         // the menu of the program on macOS (instead of "About Avalonia"): Über ThixNote = the About page, Einstellungen … = the settings page (the window comes to the front first)
         MatAppMenu.Install(this, "ThixNote",
@@ -216,6 +216,21 @@ public partial class App : Application
     /// does that while it closes, also from the tray), then a downloaded update is installed when automatic updates are on – ThixNote
     /// is closed anyway, nobody is interrupted.
     /// </summary>
+    /// <summary>The language the tests run in, whatever the system and the settings say (set before the test app starts; else an English runner of CI starts the app in English).</summary>
+    internal static string? LanguageForTests { get; set; }
+
+    /// <summary>Sets the language of the process (null = the system); at the start, and in the tests and the snapshots.</summary>
+    public static string ApplyLanguage(string? setting) => MatLanguage.Apply(setting);
+
+    /// <summary>"Jetzt neu starten" of the setting Language: a new process waits for this one, which ends as Beenden does.</summary>
+    public void Restart()
+    {
+        if (MatRestart.Start())
+        {
+            ExitApplication();
+        }
+    }
+
     public void ExitApplication()
     {
         if (_isExiting)

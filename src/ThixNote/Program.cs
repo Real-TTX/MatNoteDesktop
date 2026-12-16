@@ -15,6 +15,8 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // after "Jetzt neu starten" of the setting Language: wait until the previous process has ended
+        args = MatDesktop.MatRestart.WaitForPrevious(args);
         // First of all: no error ends ThixNote without a report (and on Windows a message box).
         var isSnapshot = args.Contains(Snapshot.Argument);
         ProblemReports.Install(showMessageBox: !args.Contains(SelfTest.Argument) && !isSnapshot);

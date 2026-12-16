@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ThixNote.Domain\ThixNote.Domain.csproj" />
     <Using Include="ThixNote.Domain" />
+    <Using Include="ThixNote.Core.Infrastructure.CoreLanguage" Static="true" />
   </ItemGroup>
 
   <ItemGroup>

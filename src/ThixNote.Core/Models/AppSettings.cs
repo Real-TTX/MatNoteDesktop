@@ -54,6 +54,9 @@ public sealed record AppSettings
 
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
 
+    /// <summary>The setting "Sprache": "de", "en" or null = like the system (MatDesign docs/LANGUAGES.md); takes effect at the next start.</summary>
+    public string? Language { get; init; }
+
     /// <summary>The text size of the editor in percent (zoom: Ctrl/Cmd + plus / minus / 0).</summary>
     public int EditorZoom { get; init; } = 100;
 
