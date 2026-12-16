@@ -32,6 +32,9 @@ public static class SettingsService
         return Save(current => next with { Cloud = current.Cloud });
     }
 
+    /// <summary>The libraries (LibraryService): the list, the active one, and with it the notes folder and the connection – in one step under the store's lock.</summary>
+    internal static AppSettings UpdateLibraries(Func<AppSettings, AppSettings> change) => Save(change);
+
     /// <summary>The connection to MatCloud: only SyncService changes it (sign-in, sign-out), in one step under the store's lock.</summary>
     internal static AppSettings UpdateCloud(Func<CloudSettings, CloudSettings> change) =>
         Save(current => current with { Cloud = change(current.Cloud) });

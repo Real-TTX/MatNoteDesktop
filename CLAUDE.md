@@ -11,7 +11,9 @@ The compact view (Ctrl/Cmd+Shift+K, remembered; always below 900 px) is Notepad 
 The title is never part of the text (F2 / double click on the tab renames; a new note is named after its first line until renamed).
 With **MatCloud** (the cloud of the Thix apps, `../MatCloud`) the notes are the same on every PC and Mac: ThixNote keeps them
 in its general sync (app `note`). Installed by MatLauncher, ThixNote signs in with the sign-in the launcher left for it
-(`SyncService.ConnectFromLauncherAsync` at start, `CloudHandoff` of the contract: used once, kept while the cloud does not answer). UI language German; code, comments and identifiers English. Formerly called **QuickNote** (`QuickNoteMigration`, the
+(`SyncService.ConnectFromLauncherAsync` at start, `CloudHandoff` of the contract: used once, kept while the cloud does not answer). ThixNote becomes **MatNote's desktop client**
+(docs/MATNOTE-CLIENT.md, MatNote docs/CLOUD-MODULE.md section 6): **libraries** side by side, each a notes folder – "Dieser Computer", a
+**MatNote server** (a standalone MatNote, its API for apps at `<server>/api/apps/v1`, signed in in the browser) or MatCloud; only the open one syncs. UI language German; code, comments and identifiers English. Formerly called **QuickNote** (`QuickNoteMigration`, the
 encryption magic `QNSEC1` stays for compatibility).
 
 Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop 0.5.1** (the desktop toolkit of MatDesign), CommunityToolkit.Mvvm,
@@ -29,13 +31,17 @@ only hides the window).
   module keeps `"unprotected":true` on the later plain states of an unprotected note (a plain push over a plain note carrying
   it is stored with it, every other property as pushed, written as MatCloud writes it; the marker may go beyond the length of an
   item by its own length, as on MatCloud), off = a cloud that keeps it with the one push only; `HideChangesAbove` = a change that
-  arrives between a computer's pull and its push; `SaveInBrowser` = a save on the cloud's pages), the
-  installation in test locations (Windows), the update rules, and the **UI rendered headless** with Avalonia + Skia
+  arrives between a computer's pull and its push; `SaveInBrowser` = a save on the cloud's pages), a library on a MatNote server against `FakeMatNote` (`MatNoteSyncTests`: MatNote's API for apps in memory – the device sign-in allowed or
+  refused in "the browser", revisions with 409 `current` and `protected`, folders, types that are no files, 401 –; the libraries of one computer,
+  the takeover of old settings), the installation in test locations (Windows), the update rules, and the **UI rendered headless** with Avalonia + Skia
   (`UiTests`: keyboard flows, the narrow window, the snapshots; `THIXNOTE_SCREENSHOTS=<folder>` keeps the pictures – look at
   them). Tests never touch the real notes, settings, registry values, Keychain or recycle bin, and never open a browser
   (`TestData`, `InstallService.UseLocationsForTests`, `Ui.OpenExternalForTests`).
   `THIXNOTE_CLOUD_URL` / `_USER` / `_PASSWORD` enable `CloudEndToEndTests` (two computers against a real MatCloud, e.g. the local stack of
   `../MatCloud` on http://localhost:4950, an account with a password; it works in a folder of its own and signs both out at the end).
+  `THIXNOTE_MATNOTE_URL` / `_TOKEN` enable `MatNoteEndToEndTests` (two computers against a real MatNote server, e.g. `dotnet run --project
+  ../MatNote/src/MatNote`; the token of a device signed in once: `device/start`, allowed on /Account/Apps/Link, `device/poll`; the run's folder goes
+  into MatNote's trash at the end).
 - Run: `dotnet run --project src/ThixNote`; with `THIXNOTE_DATA_DIR=<folder>` an instance of its own (settings, logs and the
   notes in `<folder>/Notizen`), which never meets the installed one.
 - **Snapshots:** `dotnet run --project src/ThixNote -- --snapshot docs/images` draws every window headless from the sample
@@ -72,15 +78,30 @@ src/ThixNote.Domain     the domain package (MatDesign docs/DOMAIN-PACKAGES.md; t
                         ThixNoteDomainVersion in MatCloud. Tests: tests/ThixNote.Domain.Tests (THIXNOTE_WRITE_FIXTURES=1 writes the fixtures anew).
 src/ThixNote.Core       (no UI) models, business layer (static classes), infrastructure
   Models/               NoteFile, AppSettings (record: notes folder, tabs, favourites, window – WindowX / WindowY / WindowWidth / WindowHeight / WindowMode, MatDesktop's MatWindowPlacement –, compact view, theme, zoom, word
-                        wrap, updates, MinimizeToTray = "Anwendung ins Tray minimieren" (off by default), Cloud = CloudSettings: server, user, device, protected token – only SyncService writes it),
+                        wrap, updates, MinimizeToTray = "Anwendung ins Tray minimieren" (off by default), Cloud = CloudSettings: server, user, device, protected token, Kind = MatCloud | MatNote – only SyncService writes it; Libraries =
+                        LibrarySettings {Id, Name, NotesFolder, Cloud} + ActiveLibraryId: the open library's values live in NotesFolder / Cloud,
+                        its entry holds them while another one is open – only LibraryService writes them),
                         Exceptions (BusinessException with Field), ExportFormat
   Business/             NoteLibrary (files, folders, rename, trash), NoteContent (read/write/protect/unprotect; the encryption is ThixNote.Domain's),
                         EncryptionSession (keys of unlocked notes in memory), AccessGuard (permission checks), NoteExporter,
                         LegacyNotes (GUID-named notes of the very first build), QuickNoteMigration, SampleNotes (tests, snapshots),
                         SettingsService (Update: checked + LockConfiguration; Remember: what the app remembers), AccessPolicy
                         (LockConfiguration, DisableCloud, DisableUpdates),
-                        SyncService (MatCloud: sign-in with password or in the browser (code), sign-out, the loop: changes
+                        SyncService (MatCloud: sign-in with password or in the browser (code); a MatNote server: StartServerSignInAsync /
+                        FinishServerSignInAsync – the code, MatNote's page /Account/Apps/Link, poll, me; account key matnote:<person id>@<server>; sign-out, the loop: changes
                         of the cloud down -> local changes up -> long poll; 401 signs out, 403 waits; status, NotesChanged),
+                        LibraryService (the libraries: All, Active, Add, Open – stops the sync, swaps notes folder and connection, starts again –,
+                        Rename, Remove = "Trennen": token, index and state go, the notes stay; "main" = the library of an installation of before,
+                        its index keeps sync-index.json, others sync-index-<id>.json),
+                        ISyncTransport (SyncTransport.cs: what NoteSync's items travel through – CloudTransport = MatCloud's general sync,
+                        MatNoteTransport = MatNote's API translated into the same items: notes of type markdown / text / protected as .md / .txt /
+                        .txts, other types never come down (one that becomes one leaves the folder); folders keyed by path, a renamed folder = the old
+                        path gone + the new one, its notes fetched again; key n<id> or NoteSync's key, mapped in MatNoteState
+                        (matnote-state-<library>.json: keys, paths, folders, revisions – never a text), legacy-ids once; PUT with base, 409 -> the
+                        server's note as the state of the refused push (NoteSync's conflict copy); a note this computer has as .txts that comes down
+                        plain carries "unprotected":true – MatNote makes a note plain only through unprotect on purpose; 30 s between rounds),
+                        MatNoteClient (MatNote's API: device start / poll, me, changes, notes, protect / unprotect, folders, legacy-ids; errors are
+                        CloudExceptions, a 409 with current a MatNoteConflict),
                         NoteSync (notes folder <-> general sync: collection "notes" key = GUID, data {path, content} or
                         {path, bytes = the encrypted .txts}, + "unprotected":true on the one push after "Schutz aufheben" of a
                         note the cloud has protected; "folders"; moves keep the key; conflict copy "Titel (Konflikt
@@ -144,7 +165,7 @@ src/ThixNote            (Avalonia app)
                         TrayBehavior's words –, "shortcut", "updates")
   Controls/             IconLabel, ActionBar, InfoBar, FormErrors (from ThixClip)
   Themes/               ThixNoteControls.axaml: tabs, the frameless editor, the bars – every value a MatDesktop resource
-tests/ThixNote.Tests    see above (FakeCloud = MatCloud in memory, SyncTests)
+tests/ThixNote.Tests    see above (FakeCloud = MatCloud in memory, SyncTests; FakeMatNote = a MatNote server in memory, MatNoteSyncTests)
 ```
 
 ## Conventions

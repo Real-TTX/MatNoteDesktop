@@ -343,7 +343,7 @@ internal static class NoteSync
     /// <summary>The index of this account and notes folder (a new account or another notes folder starts afresh).</summary>
     private static SyncIndex Index(string account)
     {
-        var file = AppPaths.SyncIndexFile;
+        var file = LibraryService.IndexFile;
         if (_index is null || _indexFile != file)
         {
             _index = SyncIndex.Load(file);
@@ -370,7 +370,7 @@ internal static class NoteSync
     {
         try
         {
-            index.Save(AppPaths.SyncIndexFile);
+            index.Save(LibraryService.IndexFile);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

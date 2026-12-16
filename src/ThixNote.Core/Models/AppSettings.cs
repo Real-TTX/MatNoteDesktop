@@ -74,6 +74,12 @@ public sealed record AppSettings
 
     /// <summary>The connection to MatCloud (only SyncService changes it).</summary>
     public CloudSettings Cloud { get; init; } = new();
+
+    /// <summary>The libraries of this computer (docs/MATNOTE-CLIENT.md); empty before the first one was added: then the notes folder alone is the library.</summary>
+    public List<LibrarySettings> Libraries { get; init; } = [];
+
+    /// <summary>The library that is open; null = the first one.</summary>
+    public string? ActiveLibraryId { get; init; }
 }
 
 /// <summary>
@@ -92,11 +98,39 @@ public sealed record CloudSettings
     /// <summary>The name of this computer in the cloud (and in the name of a conflict copy).</summary>
     public string DeviceName { get; init; } = string.Empty;
 
-    /// <summary>The id of this device in the cloud; 0 = not signed in.</summary>
+    /// <summary>The id of this device in the cloud; 0 = not signed in. A MatNote server names no device id: 1 there once signed in.</summary>
     public long DeviceId { get; init; }
 
     /// <summary>The device token, protected for this user (Windows DPAPI); on macOS it lives in the Keychain.</summary>
     public string ProtectedToken { get; init; } = string.Empty;
 
+    /// <summary>What the address is: MatCloud (its general sync, or MatNote's module there) or a MatNote server (docs/MATNOTE-CLIENT.md).</summary>
+    public CloudKind Kind { get; init; } = CloudKind.MatCloud;
+
     public bool IsConnected => ServerUrl.Length > 0 && DeviceId > 0;
+}
+
+/// <summary>The kind of server a library is connected to.</summary>
+public enum CloudKind
+{
+    /// <summary>MatCloud, the cloud of the Thix apps.</summary>
+    MatCloud = 0,
+
+    /// <summary>A MatNote server (a standalone MatNote): MatNote's API for apps at /api/apps/v1.</summary>
+    MatNote = 1,
+}
+
+/// <summary>
+/// A library (docs/MATNOTE-CLIENT.md): a notes folder and where it is kept the same – nowhere ("Dieser Computer"), a MatNote server or MatCloud. The active
+/// one is what <see cref="AppSettings.NotesFolder"/> and <see cref="AppSettings.Cloud"/> say; this entry holds them while another library is active.
+/// </summary>
+public sealed record LibrarySettings
+{
+    public string Id { get; init; } = string.Empty;
+
+    public string Name { get; init; } = string.Empty;
+
+    public string NotesFolder { get; init; } = string.Empty;
+
+    public CloudSettings Cloud { get; init; } = new();
 }

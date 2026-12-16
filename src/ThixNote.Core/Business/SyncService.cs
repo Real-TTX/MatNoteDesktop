@@ -20,6 +20,14 @@ public enum CloudState
 public sealed record SyncStatus(CloudState State, string Message, DateTimeOffset? LastSync = null);
 
 /// <summary>A started sign-in in the browser: the code to show and the address to open; <see cref="SyncService.FinishBrowserSignInAsync"/> waits for it.</summary>
+/// <summary>A sign-in at a MatNote server that waits for the browser: the code, the page that allows it.</summary>
+public sealed record ServerSignIn(string ServerUrl, string DeviceName, MatNoteDeviceStart Start)
+{
+    public string Code => Start.UserCode;
+
+    public string VerificationUrl => Start.VerificationUrl;
+}
+
 public sealed record BrowserSignIn(string ServerUrl, string DeviceName, DeviceLinkStart Link)
 {
     public string Code => Link.Code;
@@ -205,6 +213,117 @@ public static class SyncService
         return login.Account.DisplayName.Length > 0 ? login.Account.DisplayName : login.Account.UserName;
     }
 
+    // ---- a MatNote server (docs/MATNOTE-CLIENT.md) ----
+
+    /// <summary>The name MatNote shows for this app under "Connected apps" (MatNote's AppDeviceService: ThixNote until it is called MatNote).</summary>
+    public const string MatNoteClientName = "thixnote";
+
+    /// <summary>Tests poll the sign-in without waiting its interval.</summary>
+    internal static TimeSpan? ServerPollIntervalForTests { get; set; }
+
+    /// <summary>
+    /// Starts the sign-in of the open library at a MatNote server: the code the person compares in the browser (<see cref="ServerSignIn.VerificationUrl"/>
+    /// opens MatNote's page that allows it). No password ever passes through ThixNote.
+    /// </summary>
+    public static async Task<ServerSignIn> StartServerSignInAsync(string serverUrl, string deviceName, CancellationToken cancellationToken = default)
+    {
+        AccessPolicy.EnsureCloudAllowed();
+        var url = NormalizeServerUrl(serverUrl);
+        var device = CheckDeviceName(deviceName);
+        try
+        {
+            using var client = CreateMatNoteClient(url, null);
+            var start = await client.StartDeviceSignInAsync(MatNoteClientName, device, cancellationToken);
+            return new ServerSignIn(url, device, start);
+        }
+        catch (CloudException exception) when (exception.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed)
+        {
+            throw new BusinessException("Unter dieser Adresse antwortet kein MatNote, das Geräte anmelden kann (ggf. MatNote aktualisieren).", nameof(CloudSettings.ServerUrl));
+        }
+        catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
+        {
+            throw Explain(exception, url);
+        }
+    }
+
+    /// <summary>Waits until the person allowed the code in the browser, then the open library is connected and its notes are compared with the server.</summary>
+    public static async Task FinishServerSignInAsync(ServerSignIn signIn, CancellationToken cancellationToken = default)
+    {
+        AccessPolicy.EnsureCloudAllowed();
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(Math.Max(30, signIn.Start.ExpiresIn));
+        var interval = ServerPollIntervalForTests ?? TimeSpan.FromSeconds(Math.Clamp(signIn.Start.Interval, 1, 10));
+        string token;
+        try
+        {
+            using var client = CreateMatNoteClient(signIn.ServerUrl, null);
+            while (true)
+            {
+                if (await client.PollDeviceSignInAsync(signIn.Start.DeviceCode, cancellationToken) is { } allowed)
+                {
+                    token = allowed.Token;
+                    break;
+                }
+
+                if (DateTimeOffset.UtcNow > deadline)
+                {
+                    throw new BusinessException("Der Code ist abgelaufen – bitte erneut anmelden.", nameof(CloudSettings.ServerUrl));
+                }
+
+                await Task.Delay(interval, cancellationToken);
+            }
+        }
+        catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
+        {
+            throw Explain(exception, signIn.ServerUrl);
+        }
+
+        await ConnectServerAsync(signIn.ServerUrl, signIn.DeviceName, token, cancellationToken);
+    }
+
+    /// <summary>The open library connected with a token of the server: who it is (<c>me</c>), the connection saved, the token in the token store.</summary>
+    internal static async Task ConnectServerAsync(string serverUrl, string deviceName, string token, CancellationToken cancellationToken = default)
+    {
+        MatNoteMe me;
+        try
+        {
+            using var signedIn = CreateMatNoteClient(serverUrl, token);
+            me = await signedIn.MeAsync(cancellationToken);
+        }
+        catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
+        {
+            throw Explain(exception, serverUrl);
+        }
+
+        await DisconnectIfConnectedAsync();
+        var cloud = new CloudSettings
+        {
+            ServerUrl = serverUrl,
+            UserName = me.Person.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            DisplayName = me.Person.Name,
+            DeviceName = deviceName,
+            DeviceId = 1,
+            Kind = CloudKind.MatNote,
+        };
+        var protectedToken = TokenStore.Save(AccountKey(cloud), token);
+        SettingsService.UpdateCloud(_ => cloud with { ProtectedToken = protectedToken });
+        NoteSync.Reset();
+        Log.Info($"Connected to the MatNote server at {serverUrl}");
+        SetStatus(new SyncStatus(CloudState.Connecting, "Verbunden – gleiche die Notizen ab …"));
+        if (!LoopDisabledForTests)
+        {
+            Start();
+        }
+    }
+
+    /// <summary>The token of a connection leaves this computer (a library that is removed).</summary>
+    internal static void ForgetToken(CloudSettings cloud)
+    {
+        if (cloud.ServerUrl.Length > 0)
+        {
+            TokenStore.Delete(AccountKey(cloud));
+        }
+    }
+
     /// <summary>Signs this computer out (the cloud forgets the device); the notes stay, and so does the index for a later sign-in.</summary>
     public static async Task DisconnectAsync()
     {
@@ -214,8 +333,8 @@ public static class SyncService
         {
             try
             {
-                using var client = CreateClient(cloud.ServerUrl, token);
-                await client.LogoutAsync(CancellationToken.None);
+                using var transport = CreateTransport(cloud, token);
+                await transport.LogoutAsync(CancellationToken.None);
             }
             catch (Exception exception) when (IsCloudFailure(exception, CancellationToken.None))
             {
@@ -369,8 +488,8 @@ public static class SyncService
         var token = ReadToken(cloud) ?? throw new InvalidOperationException("This computer is not connected.");
         try
         {
-            using var client = CreateClient(cloud.ServerUrl, token);
-            await RoundAsync(client, AccountKey(cloud), cancellationToken);
+            using var transport = CreateTransport(cloud, token);
+            await RoundAsync(transport, AccountKey(cloud), cancellationToken);
             SetStatus(new SyncStatus(CloudState.Online, "Synchronisiert", AppClock.Now));
         }
         catch (CloudException exception) when (exception.IsUnauthorized)
@@ -428,15 +547,15 @@ public static class SyncService
             var settleOnly = false;
             try
             {
-                using var client = CreateClient(cloud.ServerUrl, token);
+                using var transport = CreateTransport(cloud, token);
                 SetStatus(_status with { State = CloudState.Syncing, Message = "Synchronisiere …" });
                 var account = AccountKey(cloud);
-                await RoundAsync(client, account, stopToken);
+                await RoundAsync(transport, account, stopToken);
                 SetStatus(new SyncStatus(CloudState.Online, "Synchronisiert", AppClock.Now));
                 delay = TimeSpan.FromSeconds(2);
 
                 using var waitToken = CancellationTokenSource.CreateLinkedTokenSource(stopToken, kickToken);
-                await client.WaitAsync(NoteSync.LastRevision(account), LongPollSeconds, waitToken.Token);
+                await transport.WaitAsync(NoteSync.LastRevision(account), LongPollSeconds, waitToken.Token);
                 continue;
             }
             catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
@@ -505,14 +624,14 @@ public static class SyncService
     }
 
     /// <summary>changes of the cloud come down (and those that waited for an editor) -> local changes go up.</summary>
-    private static async Task RoundAsync(MatCloudClient client, string account, CancellationToken cancellationToken)
+    private static async Task RoundAsync(ISyncTransport client, string account, CancellationToken cancellationToken)
     {
         Publish(NoteSync.RetryDeferred(account));
         await PullAsync(client, account, cancellationToken);
         await PushAsync(client, account, cancellationToken);
     }
 
-    private static async Task PullAsync(MatCloudClient client, string account, CancellationToken cancellationToken)
+    private static async Task PullAsync(ISyncTransport client, string account, CancellationToken cancellationToken)
     {
         while (true)
         {
@@ -526,7 +645,7 @@ public static class SyncService
         }
     }
 
-    private static async Task PushAsync(MatCloudClient client, string account, CancellationToken cancellationToken)
+    private static async Task PushAsync(ISyncTransport client, string account, CancellationToken cancellationToken)
     {
         for (var round = 0; round < 50; round++)
         {
@@ -550,7 +669,7 @@ public static class SyncService
         }
     }
 
-    private static async Task PushOneByOneAsync(MatCloudClient client, string account, List<PendingItem> pending, CancellationToken cancellationToken)
+    private static async Task PushOneByOneAsync(ISyncTransport client, string account, List<PendingItem> pending, CancellationToken cancellationToken)
     {
         foreach (var item in pending)
         {
@@ -640,6 +759,13 @@ public static class SyncService
 
     private static MatCloudClient CreateClient(string serverUrl, string? token) => new(serverUrl, token, UserAgent, HandlerForTests?.Invoke());
 
+    /// <summary>What the items travel through for this connection: a MatNote server's API, or MatCloud's general sync.</summary>
+    private static ISyncTransport CreateTransport(CloudSettings cloud, string token) => cloud.Kind == CloudKind.MatNote
+        ? new MatNoteTransport(CreateMatNoteClient(cloud.ServerUrl, token), LibraryService.TransportStateFile, AccountKey(cloud))
+        : new CloudTransport(CreateClient(cloud.ServerUrl, token));
+
+    private static MatNoteClient CreateMatNoteClient(string serverUrl, string? token) => new(serverUrl, token, UserAgent, HandlerForTests?.Invoke());
+
     private static void SignedOut(CloudSettings cloud, string message)
     {
         Log.Warning("Sync: signed out");
@@ -660,8 +786,8 @@ public static class SyncService
     private static string? ReadToken(CloudSettings cloud) =>
         cloud.IsConnected ? TokenStore.Read(AccountKey(cloud), cloud.ProtectedToken) : null;
 
-    /// <summary>user@server: the Keychain entry and the account the sync index belongs to.</summary>
-    private static string AccountKey(CloudSettings cloud) => $"{cloud.UserName}@{cloud.ServerUrl}";
+    /// <summary>user@server (a MatNote server: matnote:user@server): the Keychain entry and the account the sync index belongs to.</summary>
+    private static string AccountKey(CloudSettings cloud) => cloud.Kind == CloudKind.MatNote ? $"matnote:{cloud.UserName}@{cloud.ServerUrl}" : $"{cloud.UserName}@{cloud.ServerUrl}";
 
     private static void SetStatus(SyncStatus status)
     {
