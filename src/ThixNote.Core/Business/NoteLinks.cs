@@ -47,13 +47,13 @@ public static partial class NoteLinks
     [GeneratedRegex(@"^\s*(```|~~~)")]
     private static partial Regex Fence();
 
-    /// <summary>The open library is on a MatNote server: its links lead somewhere.</summary>
+    /// <summary>The open library is on a MatNote server, or in a MatCloud with MatNote's module: its links lead somewhere.</summary>
     public static bool IsAvailable
     {
         get
         {
             var cloud = SettingsService.Get().Cloud;
-            return cloud.Kind == CloudKind.MatNote && cloud.ServerUrl.Length > 0 && !AccessPolicy.IsCloudDisabled;
+            return cloud.ServerUrl.Length > 0 && SyncService.SpeaksMatNote(cloud) && !AccessPolicy.IsCloudDisabled;
         }
     }
 

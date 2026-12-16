@@ -24,9 +24,11 @@ internal sealed class MatNoteTransport(MatNoteClient client, string stateFile, s
 
     public async Task<SyncChangeSet> GetChangesAsync(long since, int limit, CancellationToken cancellationToken)
     {
+        // a library new to this transport (a MatCloud library whose cloud got MatNote's module): the whole feed, whatever revision the index has from before
         if (!_state.LegacyDone)
         {
             await TakeLegacyIdsAsync(cancellationToken);
+            since = 0;
         }
 
         if (since > 0 && !_state.OthersKnown)

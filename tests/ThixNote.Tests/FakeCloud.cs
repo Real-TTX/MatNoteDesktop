@@ -122,6 +122,15 @@ internal sealed class FakeCloud : HttpMessageHandler
     /// <summary>The person refuses the code in the browser.</summary>
     public void Deny(string code) => SetLinkState(code, DeviceLinkState.Denied);
 
+    /// <summary>A device token of this cloud (MatNote's module in MatCloud takes MatCloud's tokens of the app note).</summary>
+    public bool KnowsToken(string? token)
+    {
+        lock (_gate)
+        {
+            return token is not null && _devices.ContainsKey(token);
+        }
+    }
+
     /// <summary>Every device was removed in the browser: their tokens answer 401 from now on.</summary>
     public void RemoveAllDevices()
     {

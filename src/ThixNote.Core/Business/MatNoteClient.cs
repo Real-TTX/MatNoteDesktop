@@ -64,14 +64,17 @@ internal sealed class MatNoteClient : IDisposable
 {
     public const string ApiPath = "/api/apps/v1/";
 
+    /// <summary>The same API in MatCloud, when it runs MatNote's module (MatNote docs/APP-API.md): signed in with MatCloud's device token of the app note.</summary>
+    public const string CloudApiPath = "/api/v1/note/";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     private readonly HttpClient _http;
 
-    public MatNoteClient(string serverUrl, string? token, string userAgent, HttpMessageHandler? handler = null)
+    public MatNoteClient(string serverUrl, string? token, string userAgent, HttpMessageHandler? handler = null, string apiPath = ApiPath)
     {
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        _http.BaseAddress = new Uri(serverUrl.TrimEnd('/') + ApiPath);
+        _http.BaseAddress = new Uri(serverUrl.TrimEnd('/') + apiPath);
         _http.Timeout = MatCloudClient.RequestTimeout;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
         if (token is not null)

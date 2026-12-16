@@ -71,13 +71,13 @@ public static class ShareService
 
     private static readonly Dictionary<string, IReadOnlyList<string>> FeaturesByAccount = [];
 
-    /// <summary>The open library is on a MatNote server and connected (and the cloud allowed): sharing can be offered.</summary>
+    /// <summary>The open library is on a MatNote server, or in a MatCloud with MatNote's module, and connected (and the cloud allowed): sharing can be offered.</summary>
     public static bool IsAvailable
     {
         get
         {
             var cloud = SettingsService.Get().Cloud;
-            return cloud.IsConnected && cloud.Kind == CloudKind.MatNote && !AccessPolicy.IsCloudDisabled;
+            return cloud.IsConnected && SyncService.SpeaksMatNote(cloud) && !AccessPolicy.IsCloudDisabled;
         }
     }
 
@@ -148,7 +148,7 @@ public static class ShareService
     }
 
     /// <summary>The address of a note in the browser (other types, protected notes): MatNote's page of the note.</summary>
-    public static string BrowserUrlOf(long noteId) => $"{SettingsService.Get().Cloud.ServerUrl.TrimEnd('/')}/Notes/View?id={noteId.ToString(CultureInfo.InvariantCulture)}";
+    public static string BrowserUrlOf(long noteId) => $"{SyncService.BrowserBaseOf(SettingsService.Get().Cloud)}/Notes/View?id={noteId.ToString(CultureInfo.InvariantCulture)}";
 
     /// <summary>
     /// One of the person's own notes or folders of the open library by its path here (a note file, or a folder below the notes folder). One the server does not

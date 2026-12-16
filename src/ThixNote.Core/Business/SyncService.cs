@@ -315,18 +315,39 @@ public static class SyncService
         }
     }
 
-    /// <summary>MatNote's API for the open library on a server (sharing, the notes shared with the person); the caller disposes it.</summary>
+    /// <summary>MatNote's API for the open library on a server or in a MatCloud with MatNote's module (sharing, the notes shared with the person); the caller disposes it.</summary>
     internal static MatNoteClient OpenServerClient()
     {
         AccessPolicy.EnsureCloudAllowed();
         var cloud = SettingsService.Get().Cloud;
-        if (!cloud.IsConnected || cloud.Kind != CloudKind.MatNote || ReadToken(cloud) is not { } token)
+        if (!cloud.IsConnected || !SpeaksMatNote(cloud) || ReadToken(cloud) is not { } token)
         {
             throw new BusinessException("Freigaben gibt es für eine Bibliothek auf einem Server – diese ist nicht mit einem Server verbunden.");
         }
 
-        return CreateMatNoteClient(cloud.ServerUrl, token);
+        return CreateMatNoteClient(cloud, token);
     }
+
+    /// <summary>
+    /// The library speaks MatNote's API for apps: a MatNote server, or a MatCloud that runs MatNote's module (found by the sync: `me` at /api/v1/note answers).
+    /// Then its notes sync through MatNote's API, and sharing and links work as on a server.
+    /// </summary>
+    internal static bool SpeaksMatNote(CloudSettings cloud)
+    {
+        if (cloud.Kind == CloudKind.MatNote)
+        {
+            return true;
+        }
+
+        lock (NoteModuleByAccount)
+        {
+            return NoteModuleByAccount.TryGetValue(AccountKey(cloud), out var known) && known.HasModule;
+        }
+    }
+
+    /// <summary>MatNote's pages in the browser: a MatNote server's own, MatNote's module in MatCloud under /Note.</summary>
+    internal static string BrowserBaseOf(CloudSettings cloud)
+        => cloud.Kind == CloudKind.MatNote ? cloud.ServerUrl.TrimEnd('/') : cloud.ServerUrl.TrimEnd('/') + "/Note";
 
     /// <summary>The server no longer knows this device (a 401 outside the loop): signed out as the loop would.</summary>
     internal static void DeviceRefused()
@@ -354,7 +375,10 @@ public static class SyncService
         {
             try
             {
-                using var transport = CreateTransport(cloud, token);
+                // MatCloud forgets the device through its own sign-out, whichever way its notes travel
+                using ISyncTransport transport = cloud.Kind == CloudKind.MatNote
+                    ? new MatNoteTransport(CreateMatNoteClient(cloud, token), LibraryService.TransportStateFile, AccountKey(cloud))
+                    : new CloudTransport(CreateClient(cloud.ServerUrl, token));
                 await transport.LogoutAsync(CancellationToken.None);
             }
             catch (Exception exception) when (IsCloudFailure(exception, CancellationToken.None))
@@ -509,7 +533,7 @@ public static class SyncService
         var token = ReadToken(cloud) ?? throw new InvalidOperationException("This computer is not connected.");
         try
         {
-            using var transport = CreateTransport(cloud, token);
+            using var transport = await CreateTransportAsync(cloud, token, cancellationToken);
             await RoundAsync(transport, AccountKey(cloud), cancellationToken);
             SetStatus(new SyncStatus(CloudState.Online, "Synchronisiert", AppClock.Now));
         }
@@ -534,6 +558,7 @@ public static class SyncService
         }
 
         _status = new SyncStatus(CloudState.Off, NotConnected);
+        ForgetNoteModules();
     }
 
     /// <summary>The snapshots show a state without a cloud (null: not connected again).</summary>
@@ -568,7 +593,7 @@ public static class SyncService
             var settleOnly = false;
             try
             {
-                using var transport = CreateTransport(cloud, token);
+                using var transport = await CreateTransportAsync(cloud, token, stopToken);
                 SetStatus(_status with { State = CloudState.Syncing, Message = "Synchronisiere …" });
                 var account = AccountKey(cloud);
                 await RoundAsync(transport, account, stopToken);
@@ -780,12 +805,73 @@ public static class SyncService
 
     private static MatCloudClient CreateClient(string serverUrl, string? token) => new(serverUrl, token, UserAgent, HandlerForTests?.Invoke());
 
-    /// <summary>What the items travel through for this connection: a MatNote server's API, or MatCloud's general sync.</summary>
-    private static ISyncTransport CreateTransport(CloudSettings cloud, string token) => cloud.Kind == CloudKind.MatNote
-        ? new MatNoteTransport(CreateMatNoteClient(cloud.ServerUrl, token), LibraryService.TransportStateFile, AccountKey(cloud))
-        : new CloudTransport(CreateClient(cloud.ServerUrl, token));
+    /// <summary>
+    /// What the items travel through for this connection: a MatNote server's API; a MatCloud that runs MatNote's module the same API at /api/v1/note (its old
+    /// notes moved into MatNote, their keys from `legacy-ids`, so the index stays); any other MatCloud its general sync.
+    /// </summary>
+    private static async Task<ISyncTransport> CreateTransportAsync(CloudSettings cloud, string token, CancellationToken cancellationToken)
+        => cloud.Kind == CloudKind.MatNote || await HasNoteModuleAsync(cloud, token, cancellationToken)
+            ? new MatNoteTransport(CreateMatNoteClient(cloud, token), LibraryService.TransportStateFile, AccountKey(cloud))
+            : new CloudTransport(CreateClient(cloud.ServerUrl, token));
+
+    /// <summary>A MatCloud without MatNote's module is asked again after this time (it may get the module meanwhile); one with it never goes back.</summary>
+    internal static readonly TimeSpan NoteModuleRecheck = TimeSpan.FromMinutes(10);
+
+    private static readonly Dictionary<string, (bool HasModule, DateTimeOffset Asked)> NoteModuleByAccount = [];
+
+    /// <summary>
+    /// Does this MatCloud run MatNote's module? `me` at /api/v1/note: an answer = yes; any refusal (404 of an older MatCloud, the app switched off, anything
+    /// else) = no – the general sync then answers as it always did (a 401 signs out there). A cloud out of reach stays the sync's error.
+    /// </summary>
+    private static async Task<bool> HasNoteModuleAsync(CloudSettings cloud, string token, CancellationToken cancellationToken)
+    {
+        var account = AccountKey(cloud);
+        lock (NoteModuleByAccount)
+        {
+            if (NoteModuleByAccount.TryGetValue(account, out var known) && (known.HasModule || AppClock.Now - known.Asked < NoteModuleRecheck))
+            {
+                return known.HasModule;
+            }
+        }
+
+        bool hasModule;
+        try
+        {
+            using var client = CreateMatNoteClient(cloud, token);
+            await client.MeAsync(cancellationToken);
+            hasModule = true;
+        }
+        catch (CloudException)
+        {
+            hasModule = false;
+        }
+
+        lock (NoteModuleByAccount)
+        {
+            NoteModuleByAccount[account] = (hasModule, AppClock.Now);
+        }
+
+        if (hasModule)
+        {
+            Log.Info("MatCloud runs MatNote's module: the notes sync through MatNote's API");
+        }
+
+        return hasModule;
+    }
+
+    /// <summary>Tests: every MatCloud is asked again.</summary>
+    internal static void ForgetNoteModules()
+    {
+        lock (NoteModuleByAccount)
+        {
+            NoteModuleByAccount.Clear();
+        }
+    }
 
     private static MatNoteClient CreateMatNoteClient(string serverUrl, string? token) => new(serverUrl, token, UserAgent, HandlerForTests?.Invoke());
+
+    private static MatNoteClient CreateMatNoteClient(CloudSettings cloud, string token)
+        => new(cloud.ServerUrl, token, UserAgent, HandlerForTests?.Invoke(), cloud.Kind == CloudKind.MatNote ? MatNoteClient.ApiPath : MatNoteClient.CloudApiPath);
 
     private static void SignedOut(CloudSettings cloud, string message)
     {

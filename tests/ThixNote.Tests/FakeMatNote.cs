@@ -117,6 +117,15 @@ internal sealed class FakeMatNote : HttpMessageHandler
 
     public void Approve(string userCode) => SetState(userCode, "approved");
 
+    /// <summary>A token signed in elsewhere (MatCloud's device token, when this is MatNote's module in MatCloud).</summary>
+    public void AcceptToken(string token)
+    {
+        lock (_gate)
+        {
+            _tokens.Add(token);
+        }
+    }
+
     public void Deny(string userCode) => SetState(userCode, "denied");
 
     /// <summary>The person disconnects every device on the page "Connected apps".</summary>
