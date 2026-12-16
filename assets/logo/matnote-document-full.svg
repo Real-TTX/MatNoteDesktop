@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- File type icon for encrypted notes (.txts), full detail: 48px and up -->
+  <defs>
+    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F07D57"/>
+      <stop offset="1" stop-color="#A74407"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#5A2A22" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <path d="M112 24h208l112 112v328a32 32 0 0 1-32 32H112a32 32 0 0 1-32-32V56a32 32 0 0 1 32-32z" fill="#FFFFFF" stroke="#E7D8D2" stroke-width="6"/>
+  </g>
+  <path d="M320 24v88a24 24 0 0 0 24 24h88z" fill="#FFD9C7"/>
+  <g stroke="#EADBD5" stroke-width="16" stroke-linecap="round">
+    <path d="M136 200h136"/>
+    <path d="M136 248h200"/>
+    <path d="M136 296h96"/>
+  </g>
+  <!-- lock badge -->
+  <rect x="224" y="300" width="232" height="196" rx="48" fill="url(#badge)"/>
+  <path d="M296 380v-28a44 44 0 0 1 88 0v28" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round"/>
+  <rect x="276" y="376" width="128" height="92" rx="18" fill="#FFFFFF"/>
+  <circle cx="340" cy="418" r="13" fill="#A74407"/>
+</svg>

@@ -426,7 +426,7 @@ test-results/
 *.dmg
 *.app
 # ...but not the Avalonia project folder whose name happens to end in ".App"
-!src/ThixNote.App/
+!src/MatNote.App/
 
 # content below from: https://github.com/github/gitignore/blob/master/Global/macOS.gitignore
 # General
@@ -488,7 +488,7 @@ artifacts/
 .vs/
 
 # Setup downloaded from a GitHub release into the repo root for testing
-/ThixNote-Setup-*.exe
+/MatNote-Setup-*.exe
 
 # the MatCloud contract copy has a Backups folder (Backup*/ above would hide it)
-!src/ThixNote.Core/MatCloud/Backups/
+!src/MatNote.Core/MatCloud/Backups/

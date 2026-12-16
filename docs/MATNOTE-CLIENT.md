@@ -1,8 +1,8 @@
-# ThixNote as MatNote's desktop client
+# MatNote as MatNote's desktop client
 
 **A design of 2026-12-16** (MatNote `docs/CLOUD-MODULE.md` section 6, step 5c). The owner decided that MatNote works like MatDo: the desktop app keeps
 **libraries** side by side – a notes folder on this computer, a library on **a MatNote server** (a standalone MatNote, e.g. matnote.schmoldt.it) or
-in **MatCloud** – and sharing works from the desktop. ThixNote becomes "MatNote" for the desktop later (D8, a step of its own).
+in **MatCloud** – and sharing works from the desktop. MatNote becomes "MatNote" for the desktop later (D8, a step of its own).
 
 ## 1. Libraries
 
@@ -47,7 +47,7 @@ change.
 
 1. **5c.1 – the core** (no UI; built 2026-12-16): libraries in the settings, an index per library, `ISyncTransport` with `CloudTransport` and `MatNoteTransport`, the
    device sign-in to a server, `SyncService` choosing the transport by the library's kind. Tests against `FakeMatNote` (MatNote's API in memory) as
-   `SyncTests` run against `FakeCloud`, and an end-to-end test against a real MatNote when `THIXNOTE_MATNOTE_URL` and `THIXNOTE_MATNOTE_TOKEN` are set (`MatNoteEndToEndTests`;
+   `SyncTests` run against `FakeCloud`, and an end-to-end test against a real MatNote when `MATNOTE_SERVER_URL` and `MATNOTE_SERVER_TOKEN` are set (`MatNoteEndToEndTests`;
    passed against MatNote 17010d6). MatCloud with MatNote's module (`/api/v1/note`) as a third way came after 5c.4 (section 1, the table): passed end to end
    against a throwaway MatCloud that moved from the release image to the one with the module – the same files, the protected note as its bytes, a second
    computer, sharing on.
@@ -59,14 +59,14 @@ change.
    kind, so the tab offers that server's sign-in again. Not yet: "Trennen" of a library that is not open forgets its token without signing the device out
    at the server (the server lists it until it is removed there).
 3. **5c.3 – sharing** (built 2026-12-16): "Mit mir geteilt" (folders as a tree, notes, read only or editable; never files in a notes folder: D3), "Freigeben" (a person
-   by the exact name, a link with password, last day, downloads), "Von mir geteilt". In ThixNote: a page "Geteilt" (Ctrl+3) in the menu of a library on a
+   by the exact name, a link with password, last day, downloads), "Von mir geteilt". In MatNote: a page "Geteilt" (Ctrl+3) in the menu of a library on a
    server with both tabs – a shared text note opens at the right and is saved with its revision (Ctrl+S, or 2 s after the last change; somebody's change
    meanwhile refuses the save and the text stays), other types and protected notes open in the browser –, the share button above the editor and
    "Ordner freigeben" above the list of a folder open the dialog Freigeben. A note or folder this computer has not synced yet cannot be shared yet (its id is
    the transport's). "Von mir geteilt" needs `GET shares` (MatNote module 1.5.0, feature `myShares`); an older MatNote shows a note there instead. Passed
    end to end against MatNote cacbb31 with two accounts.
 4. **5c.4 – links, parameters, other types** (built 2026-12-16): `[Title](note:ID)` opens the note (and shows it inline as MatNote does), `{{name}}` asks for values
-   when copying, the notes of other types listed and opened in the browser (D2). In ThixNote: `NoteLinks` resolves MatNote's id through the
+   when copying, the notes of other types listed and opened in the browser (D2). In MatNote: `NoteLinks` resolves MatNote's id through the
    transport's state – the note file here opens as a tab, any other note (another type, one somebody shares, one unknown) MatNote's page; a link is
    followed by Ctrl/Cmd+click in the text, a click in the preview or under the text ("Verlinkt:"). `[[` or the button "Notiz verlinken" inserts one
    (only notes the server has: a link needs MatNote's id). "Verlinkte Notizen einblenden" (the more menu, remembered) puts the linked notes into the preview

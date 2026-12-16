@@ -8,12 +8,12 @@ var logoDirectory = Path.Combine(root, "assets", "logo");
 var outputDirectory = Path.Combine(root, "assets", "icons");
 Directory.CreateDirectory(outputDirectory);
 
-var appIcon = new IconSet("thixnote", size => size <= 24 ? "thixnote-small.svg" : size <= 64 ? "thixnote-medium.svg" : "thixnote-full.svg");
-var documentIcon = new IconSet("thixnote-document", size => size <= 32 ? "thixnote-document-small.svg" : "thixnote-document-full.svg");
+var appIcon = new IconSet("matnote", size => size <= 24 ? "matnote-small.svg" : size <= 64 ? "matnote-medium.svg" : "matnote-full.svg");
+var documentIcon = new IconSet("matnote-document", size => size <= 32 ? "matnote-document-small.svg" : "matnote-document-full.svg");
 
 foreach (var size in new[] { 16, 24, 32, 48, 64, 128, 256, 512, 1024 })
 {
-    File.WriteAllBytes(Path.Combine(outputDirectory, $"thixnote-{size}.png"), RenderPng(appIcon, size));
+    File.WriteAllBytes(Path.Combine(outputDirectory, $"matnote-{size}.png"), RenderPng(appIcon, size));
 }
 
 foreach (var icon in new[] { appIcon, documentIcon })

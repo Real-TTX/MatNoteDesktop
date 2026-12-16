@@ -1,15 +1,15 @@
 name: desktop
 
-# Builds, tests and packages ThixNote for Windows and macOS for every branch.
+# Builds, tests and packages MatNote for Windows and macOS for every branch.
 #   main  -> release : <major>.<minor>.<run number>-<date>   e.g. 1.1.42-20261116
 #   dev   -> nightly : nightly-<run number>-<date>          e.g. nightly-43-20261116
 #   other -> local   : local-<date>                          (pull requests, feature branches)
 # The run number grows with every build of this workflow and is the build number the update check compares.
 #
 # Packages:
-#   Windows : ThixNoteSetup.exe (the program is its own setup: install, update, uninstall)
-#   macOS   : ThixNote-macOS-<arm64|x64>.dmg (first installation) and .zip (update of installed versions)
-#   every build      : workflow artifact "ThixNote-<version>" (all packages + update manifest)
+#   Windows : MatNoteSetup.exe (the program is its own setup: install, update, uninstall)
+#   macOS   : MatNote-macOS-<arm64|x64>.dmg (first installation) and .zip (update of installed versions)
+#   every build      : workflow artifact "MatNote-<version>" (all packages + update manifest)
 #   main (push)      : rolling release "release-channel" (OTA feed of release builds) + versioned release "v<version>"
 #   dev  (push)      : rolling pre-release "nightly-channel" (OTA feed of nightly builds)
 
@@ -58,8 +58,8 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then channel=local; fi
           date=$(date -u +%Y%m%d)
           build=${GITHUB_RUN_NUMBER}
-          major=$(sed -n 's:.*<ThixNoteMajor>\(.*\)</ThixNoteMajor>.*:\1:p' Directory.Build.props)
-          minor=$(sed -n 's:.*<ThixNoteMinor>\(.*\)</ThixNoteMinor>.*:\1:p' Directory.Build.props)
+          major=$(sed -n 's:.*<MatNoteMajor>\(.*\)</MatNoteMajor>.*:\1:p' Directory.Build.props)
+          minor=$(sed -n 's:.*<MatNoteMinor>\(.*\)</MatNoteMinor>.*:\1:p' Directory.Build.props)
           case "$channel" in
             release) version="${major}.${minor}.${build}-${date}" ;;
             nightly) version="nightly-${build}-${date}" ;;
@@ -72,7 +72,7 @@ jobs:
             echo "version=$version"
             echo "props=-p:Channel=$channel -p:BuildNumber=$build -p:BuildDate=$date"
           } >> "$GITHUB_OUTPUT"
-          printf '### ThixNote (Desktop)\n\n- version: `%s`\n- channel: `%s`\n' "$version" "$channel" >> "$GITHUB_STEP_SUMMARY"
+          printf '### MatNote (Desktop)\n\n- version: `%s`\n- channel: `%s`\n' "$version" "$channel" >> "$GITHUB_STEP_SUMMARY"
 
   windows:
     needs: version
@@ -85,19 +85,19 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Restore
-        run: dotnet restore tests/ThixNote.Tests/ThixNote.Tests.csproj
+        run: dotnet restore tests/MatNote.Tests/MatNote.Tests.csproj
 
       - name: Build
-        run: dotnet build tests/ThixNote.Tests/ThixNote.Tests.csproj -c Release --no-restore ${{ needs.version.outputs.props }}
+        run: dotnet build tests/MatNote.Tests/MatNote.Tests.csproj -c Release --no-restore ${{ needs.version.outputs.props }}
 
       # Business layer, installation in test locations and the UI rendered headless (snapshots of every window).
       - name: Test
-        run: dotnet test tests/ThixNote.Tests/ThixNote.Tests.csproj -c Release --no-build --logger GitHubActions
+        run: dotnet test tests/MatNote.Tests/MatNote.Tests.csproj -c Release --no-build --logger GitHubActions
         env:
-          THIXNOTE_SCREENSHOTS: ${{ github.workspace }}/screenshots
+          MATNOTE_SCREENSHOTS: ${{ github.workspace }}/screenshots
 
       - name: Publish (win-x64, self-contained single file)
-        run: dotnet publish src/ThixNote/ThixNote.csproj -c Release -r win-x64 -o publish ${{ needs.version.outputs.props }}
+        run: dotnet publish src/MatNote/MatNote.csproj -c Release -r win-x64 -o publish ${{ needs.version.outputs.props }}
 
       # The published program is trimmed: it checks itself (SelfTest.cs) – JSON, encryption, the Markdown export, the
       # document icon, shortcuts (COM) and every window – before anybody downloads it.
@@ -105,18 +105,18 @@ jobs:
         shell: pwsh
         timeout-minutes: 5
         run: |
-          $process = Start-Process -FilePath publish\ThixNote.exe -ArgumentList '--self-test', "$PWD\self-test.txt" -Wait -PassThru
+          $process = Start-Process -FilePath publish\MatNote.exe -ArgumentList '--self-test', "$PWD\self-test.txt" -Wait -PassThru
           if (Test-Path self-test.txt) { Get-Content self-test.txt } else { Write-Host 'no report written' }
           if ($process.ExitCode -ne 0) { throw "self test failed (exit code $($process.ExitCode))" }
 
-      # ThixNote.exe is its own setup (InstallService): started from the download it installs itself per user,
+      # MatNote.exe is its own setup (InstallService): started from the download it installs itself per user,
       # "--update" is the silent update, "--uninstall" the uninstaller. No installer tool needed.
       - name: Package setup
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts | Out-Null
-          Copy-Item publish\ThixNote.exe artifacts\ThixNoteSetup.exe
-          Get-Item artifacts\ThixNoteSetup.exe | Select-Object Name, Length
+          Copy-Item publish\MatNote.exe artifacts\MatNoteSetup.exe
+          Get-Item artifacts\MatNoteSetup.exe | Select-Object Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
@@ -142,16 +142,16 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Restore
-        run: dotnet restore tests/ThixNote.Tests/ThixNote.Tests.csproj
+        run: dotnet restore tests/MatNote.Tests/MatNote.Tests.csproj
 
       - name: Build
-        run: dotnet build tests/ThixNote.Tests/ThixNote.Tests.csproj -c Release --no-restore ${{ needs.version.outputs.props }}
+        run: dotnet build tests/MatNote.Tests/MatNote.Tests.csproj -c Release --no-restore ${{ needs.version.outputs.props }}
 
       # The same tests as on Windows (the installation tests are Windows only).
       - name: Test
-        run: dotnet test tests/ThixNote.Tests/ThixNote.Tests.csproj -c Release --no-build --logger GitHubActions
+        run: dotnet test tests/MatNote.Tests/MatNote.Tests.csproj -c Release --no-build --logger GitHubActions
         env:
-          THIXNOTE_SCREENSHOTS: ${{ github.workspace }}/screenshots
+          MATNOTE_SCREENSHOTS: ${{ github.workspace }}/screenshots
 
       - name: Publish and package (arm64 and x64)
         shell: bash
@@ -159,7 +159,7 @@ jobs:
           set -euo pipefail
           chmod +x scripts/package-macos.sh
           for rid in osx-arm64 osx-x64; do
-            dotnet publish src/ThixNote/ThixNote.csproj -c Release -r "$rid" -o "publish/$rid" ${{ needs.version.outputs.props }}
+            dotnet publish src/MatNote/MatNote.csproj -c Release -r "$rid" -o "publish/$rid" ${{ needs.version.outputs.props }}
             scripts/package-macos.sh "publish/$rid" "$rid" "${{ needs.version.outputs.version }}" "${{ needs.version.outputs.build }}" artifacts
           done
 
@@ -184,7 +184,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: source
-          sparse-checkout: src/ThixNote.Core/installer.json
+          sparse-checkout: src/MatNote.Core/installer.json
           sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@v4
@@ -205,28 +205,28 @@ jobs:
           set -euo pipefail
           cd artifacts
           sha() { sha256sum "$1" | cut -d' ' -f1; }
-          cat > thixnote-update.json <<JSON
+          cat > matnote-update.json <<JSON
           {
             "version": "${{ needs.version.outputs.version }}",
             "channel": "${{ needs.version.outputs.channel }}",
             "buildNumber": ${{ needs.version.outputs.build }},
-            "setup": "ThixNoteSetup.exe",
-            "sha256": "$(sha ThixNoteSetup.exe)",
+            "setup": "MatNoteSetup.exe",
+            "sha256": "$(sha MatNoteSetup.exe)",
             "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "installer": $(cat ../source/src/ThixNote.Core/installer.json),
+            "installer": $(cat ../source/src/MatNote.Core/installer.json),
             "packages": {
-              "win-x64": { "file": "ThixNoteSetup.exe", "sha256": "$(sha ThixNoteSetup.exe)" },
-              "osx-arm64": { "file": "ThixNote-macOS-arm64.zip", "sha256": "$(sha ThixNote-macOS-arm64.zip)" },
-              "osx-x64": { "file": "ThixNote-macOS-x64.zip", "sha256": "$(sha ThixNote-macOS-x64.zip)" }
+              "win-x64": { "file": "MatNoteSetup.exe", "sha256": "$(sha MatNoteSetup.exe)" },
+              "osx-arm64": { "file": "MatNote-macOS-arm64.zip", "sha256": "$(sha MatNote-macOS-arm64.zip)" },
+              "osx-x64": { "file": "MatNote-macOS-x64.zip", "sha256": "$(sha MatNote-macOS-x64.zip)" }
             }
           }
           JSON
-          cat thixnote-update.json
+          cat matnote-update.json
           ls -l
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ThixNote-${{ needs.version.outputs.version }}
+          name: MatNote-${{ needs.version.outputs.version }}
           path: artifacts/
           retention-days: 30
 
@@ -243,13 +243,13 @@ jobs:
           channel="${{ needs.version.outputs.channel }}"
           version="${{ needs.version.outputs.version }}"
           tag="${channel}-channel"
-          if [ "$channel" = "release" ]; then prerelease=""; title="ThixNote (Release-Kanal)"; else prerelease="--prerelease"; title="ThixNote (Nightly-Kanal)"; fi
+          if [ "$channel" = "release" ]; then prerelease=""; title="MatNote (Release-Kanal)"; else prerelease="--prerelease"; title="MatNote (Nightly-Kanal)"; fi
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" --target "$GITHUB_SHA" --title "$title" $prerelease \
-              --notes "Neuester Build des Kanals ${channel}. Windows: ThixNoteSetup.exe installiert oder aktualisiert ThixNote. macOS: ThixNote-macOS-arm64.dmg (Apple Silicon) bzw. -x64.dmg (Intel) öffnen und ThixNote in „Programme“ ziehen. Die Notizen bleiben bei jedem Update erhalten. Installierte Versionen aktualisieren sich von hier aus selbst."
+              --notes "Neuester Build des Kanals ${channel}. Windows: MatNoteSetup.exe installiert oder aktualisiert MatNote. macOS: MatNote-macOS-arm64.dmg (Apple Silicon) bzw. -x64.dmg (Intel) öffnen und MatNote in „Programme“ ziehen. Die Notizen bleiben bei jedem Update erhalten. Installierte Versionen aktualisieren sich von hier aus selbst."
           fi
-          gh release upload "$tag" artifacts/ThixNoteSetup.exe artifacts/ThixNote-macOS-*.zip artifacts/ThixNote-macOS-*.dmg --clobber
-          gh release upload "$tag" artifacts/thixnote-update.json --clobber
+          gh release upload "$tag" artifacts/MatNoteSetup.exe artifacts/MatNote-macOS-*.zip artifacts/MatNote-macOS-*.dmg --clobber
+          gh release upload "$tag" artifacts/matnote-update.json --clobber
           gh release edit "$tag" --title "$title – $version"
           echo "Published $version to $tag"
 
@@ -263,7 +263,7 @@ jobs:
           set -euo pipefail
           version="${{ needs.version.outputs.version }}"
           cd artifacts
-          cp ThixNoteSetup.exe "ThixNoteSetup-${version}.exe"
-          for arch in arm64 x64; do cp "ThixNote-macOS-${arch}.dmg" "ThixNote-${version}-macOS-${arch}.dmg"; done
-          gh release create "v${version}" --target "$GITHUB_SHA" --title "ThixNote ${version}" --generate-notes \
-            "ThixNoteSetup-${version}.exe" "ThixNote-${version}-macOS-arm64.dmg" "ThixNote-${version}-macOS-x64.dmg"
+          cp MatNoteSetup.exe "MatNoteSetup-${version}.exe"
+          for arch in arm64 x64; do cp "MatNote-macOS-${arch}.dmg" "MatNote-${version}-macOS-${arch}.dmg"; done
+          gh release create "v${version}" --target "$GITHUB_SHA" --title "MatNote ${version}" --generate-notes \
+            "MatNoteSetup-${version}.exe" "MatNote-${version}-macOS-arm64.dmg" "MatNote-${version}-macOS-x64.dmg"

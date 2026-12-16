@@ -1,12 +1,12 @@
 #!/bin/sh
-# Packs a published macOS build into ThixNote.app, a zip (for the update of installed versions) and a disk image
-# (for the first installation: drag ThixNote into "Programme").
+# Packs a published macOS build into MatNote.app, a zip (for the update of installed versions) and a disk image
+# (for the first installation: drag MatNote into "Programme").
 #
 #   scripts/package-macos.sh <publish folder> <rid: osx-arm64|osx-x64> <version> <build number> <output folder>
 #
-# Runs on macOS (codesign, ditto, hdiutil). The document types are the file types of src/ThixNote.Core/installer.json
-# (SETUP-08; a test holds them together): ThixNote owns .txts (own document icon) and is offered for .md and .txt under
-# "Öffnen mit". Which of them open with ThixNote on a double click, "ThixNote --configure --file-types=…" decides
+# Runs on macOS (codesign, ditto, hdiutil). The document types are the file types of src/MatNote.Core/installer.json
+# (SETUP-08; a test holds them together): MatNote owns .txts (own document icon) and is offered for .md and .txt under
+# "Öffnen mit". Which of them open with MatNote on a double click, "MatNote --configure --file-types=…" decides
 # (MatLauncher calls it after copying the bundle; Launch Services, per user).
 # Without an Apple Developer ID the app is signed ad hoc (needed on Apple Silicon); Gatekeeper then asks once
 # (right click > Öffnen, or System Settings > Privacy & Security).
@@ -20,18 +20,18 @@ out="$5"
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 arch="${rid#osx-}"
-major=$(sed -n 's:.*<ThixNoteMajor>\(.*\)</ThixNoteMajor>.*:\1:p' "$root/Directory.Build.props")
-minor=$(sed -n 's:.*<ThixNoteMinor>\(.*\)</ThixNoteMinor>.*:\1:p' "$root/Directory.Build.props")
+major=$(sed -n 's:.*<MatNoteMajor>\(.*\)</MatNoteMajor>.*:\1:p' "$root/Directory.Build.props")
+minor=$(sed -n 's:.*<MatNoteMinor>\(.*\)</MatNoteMinor>.*:\1:p' "$root/Directory.Build.props")
 work="$(mktemp -d)"
-app="$work/ThixNote.app"
+app="$work/MatNote.app"
 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out"
 cp -R "$publish/." "$app/Contents/MacOS/"
-chmod +x "$app/Contents/MacOS/ThixNote"
+chmod +x "$app/Contents/MacOS/MatNote"
 
 # Icons rendered by tools/IconGen from assets/logo.
-cp "$root/assets/icons/thixnote.icns" "$app/Contents/Resources/ThixNote.icns"
-cp "$root/assets/icons/thixnote-document.icns" "$app/Contents/Resources/ThixNoteDocument.icns"
+cp "$root/assets/icons/matnote.icns" "$app/Contents/Resources/MatNote.icns"
+cp "$root/assets/icons/matnote-document.icns" "$app/Contents/Resources/MatNoteDocument.icns"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -39,15 +39,15 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>info.schmoldt.thixnote</string>
+  <string>info.schmoldt.matnote.desktop</string>
   <key>CFBundleName</key>
-  <string>ThixNote</string>
+  <string>MatNote</string>
   <key>CFBundleDisplayName</key>
-  <string>ThixNote</string>
+  <string>MatNote</string>
   <key>CFBundleExecutable</key>
-  <string>ThixNote</string>
+  <string>MatNote</string>
   <key>CFBundleIconFile</key>
-  <string>ThixNote</string>
+  <string>MatNote</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -55,7 +55,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key>
   <string>${build}</string>
   <key>CFBundleGetInfoString</key>
-  <string>ThixNote ${version}</string>
+  <string>MatNote ${version}</string>
   <key>NSHumanReadableCopyright</key>
   <string>© Matthias Schmoldt</string>
   <key>LSMinimumSystemVersion</key>
@@ -74,7 +74,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
       <key>CFBundleTypeExtensions</key>
       <array><string>txts</string></array>
       <key>CFBundleTypeIconFile</key>
-      <string>ThixNoteDocument</string>
+      <string>MatNoteDocument</string>
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>LSHandlerRank</key>
@@ -110,13 +110,13 @@ codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
 
 # Update package (MacAppBundle unpacks it with ditto) and disk image for the first installation.
-ditto -c -k --keepParent "$app" "$out/ThixNote-macOS-${arch}.zip"
+ditto -c -k --keepParent "$app" "$out/MatNote-macOS-${arch}.zip"
 
 dmg_root="$work/dmg"
 mkdir -p "$dmg_root"
 cp -R "$app" "$dmg_root/"
 ln -s /Applications "$dmg_root/Programme"
-hdiutil create -volname "ThixNote" -srcfolder "$dmg_root" -ov -format UDZO "$out/ThixNote-macOS-${arch}.dmg" >/dev/null
+hdiutil create -volname "MatNote" -srcfolder "$dmg_root" -ov -format UDZO "$out/MatNote-macOS-${arch}.dmg" >/dev/null
 
 rm -rf "$work"
 ls -l "$out"

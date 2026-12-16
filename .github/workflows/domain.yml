@@ -1,6 +1,6 @@
 name: domain
 
-# The package ThixNote.Domain (src/ThixNote.Domain: the encryption of protected notes, the items of the general sync) – one for ThixNote and
+# The package ThixNote.Domain (src/ThixNote.Domain: the encryption of protected notes, the items of the general sync) – one for MatNote and
 # MatCloud's module Note (MatDesign docs/DOMAIN-PACKAGES.md). Every run tests it with the fixtures; a push to dev or main publishes a version that is
 # not published yet to GitHub Packages (nuget.pkg.github.com/Real-TTX) and tags its commit ThixNote.Domain/v<version>. A change of the package
 # without a new <Version> in ThixNote.Domain.csproj fails the run: a published version never changes.

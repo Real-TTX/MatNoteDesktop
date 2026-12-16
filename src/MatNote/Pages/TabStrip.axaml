@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mat="using:MatDesktop"
+             xmlns:vm="using:MatNote.ViewModels"
+             x:Class="MatNote.Pages.TabStrip"
+             x:DataType="vm:NotesViewModel">
+  <!--
+    The tabs of the open notes (the title of a note is its tab: a double click or F2 renames it) and "+" for a new one.
+    The strip lives in the title bar of MainWindow, as in Notepad.
+  -->
+  <DockPanel HorizontalAlignment="Left" LastChildFill="True">
+    <Button DockPanel.Dock="Right" x:Name="NewTabButton" Theme="{StaticResource MatButton.Icon}" Margin="4,0,0,0" VerticalAlignment="Center"
+            Command="{Binding NewNoteCommand}" AutomationProperties.Name="{mat:T Neue Notiz, New note}">
+      <mat:MatIcon Icon="plus" Size="16" />
+    </Button>
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+      <ListBox x:Name="Tabs" Classes="tabs" ItemsSource="{Binding Documents}" SelectedItem="{Binding ActiveDocument}"
+               AutomationProperties.Name="{mat:T Offene Notizen, Open notes}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:DocumentViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="7" Background="Transparent" ToolTip.Tip="{Binding FilePath}">
+              <mat:MatIcon Icon="lock" Size="14" IsVisible="{Binding IsEncrypted}" Foreground="{DynamicResource Mat.AccentText}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding TabTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="180" />
+              <Ellipse Width="7" Height="7" Fill="{DynamicResource Mat.Accent}" VerticalAlignment="Center" IsVisible="{Binding IsDirty}"
+                       ToolTip.Tip="{mat:T Nicht gespeichert, Not saved}" />
+              <Button Classes="tabclose" Theme="{StaticResource MatButton.Ghost}" VerticalAlignment="Center"
+                      Command="{Binding $parent[UserControl].DataContext.CloseDocumentCommand}" CommandParameter="{Binding}"
+                      ToolTip.Tip="{mat:T 'Schließen (Strg+W)', 'Close (Ctrl+W)'}" AutomationProperties.Name="{mat:T Tab schließen, Close tab}">
+                <mat:MatIcon Icon="x" Size="12" />
+              </Button>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

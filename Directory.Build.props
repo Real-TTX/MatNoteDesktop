@@ -8,7 +8,7 @@
     <Deterministic>true</Deterministic>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Company>Matthias Schmoldt</Company>
-    <Product>ThixNote</Product>
+    <Product>MatNote</Product>
     <Authors>Matthias Schmoldt</Authors>
     <Copyright>© Matthias Schmoldt</Copyright>
     <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
@@ -22,21 +22,21 @@
     The build number is the GitHub run number and increases with every build; the update check compares it.
   -->
   <PropertyGroup>
-    <ThixNoteMajor>1</ThixNoteMajor>
-    <ThixNoteMinor>1</ThixNoteMinor>
+    <MatNoteMajor>1</MatNoteMajor>
+    <MatNoteMinor>2</MatNoteMinor>
 
     <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
     <Channel Condition="'$(Channel)' == ''">local</Channel>
     <BuildDate Condition="'$(BuildDate)' == ''">$([System.DateTime]::UtcNow.ToString('yyyyMMdd'))</BuildDate>
 
-    <Version>$(ThixNoteMajor).$(ThixNoteMinor).$(BuildNumber)</Version>
-    <AssemblyVersion>$(ThixNoteMajor).$(ThixNoteMinor).0.0</AssemblyVersion>
-    <FileVersion>$(ThixNoteMajor).$(ThixNoteMinor).$(BuildNumber).0</FileVersion>
+    <Version>$(MatNoteMajor).$(MatNoteMinor).$(BuildNumber)</Version>
+    <AssemblyVersion>$(MatNoteMajor).$(MatNoteMinor).0.0</AssemblyVersion>
+    <FileVersion>$(MatNoteMajor).$(MatNoteMinor).$(BuildNumber).0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Channel)' == 'release'">
-    <InformationalVersion>$(ThixNoteMajor).$(ThixNoteMinor).$(BuildNumber)-$(BuildDate)</InformationalVersion>
+    <InformationalVersion>$(MatNoteMajor).$(MatNoteMinor).$(BuildNumber)-$(BuildDate)</InformationalVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Channel)' == 'nightly'">
     <InformationalVersion>nightly-$(BuildNumber)-$(BuildDate)</InformationalVersion>
@@ -47,9 +47,9 @@
 
   <!-- The running program needs channel and build number (update check, about page). -->
   <ItemGroup>
-    <AssemblyMetadata Include="ThixNoteChannel" Value="$(Channel)" />
-    <AssemblyMetadata Include="ThixNoteBuildNumber" Value="$(BuildNumber)" />
-    <AssemblyMetadata Include="ThixNoteRepository" Value="Real-TTX/ThixNote" />
+    <AssemblyMetadata Include="MatNoteChannel" Value="$(Channel)" />
+    <AssemblyMetadata Include="MatNoteBuildNumber" Value="$(BuildNumber)" />
+    <AssemblyMetadata Include="MatNoteRepository" Value="Real-TTX/MatNoteDesktop" />
   </ItemGroup>
 
 </Project>
