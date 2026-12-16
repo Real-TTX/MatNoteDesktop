@@ -10,7 +10,7 @@ public static class AccessGuard
     {
         if (!NoteLibrary.IsSupportedFile(path))
         {
-            throw new UnauthorizedAccessException($"ThixNote bearbeitet nur .md, .txt und .txts: {Path.GetFileName(path)}");
+            throw new UnauthorizedAccessException(F("ThixNote bearbeitet nur .md, .txt und .txts: {0}", "ThixNote only edits .md, .txt and .txts: {0}", Path.GetFileName(path)));
         }
     }
 
@@ -19,7 +19,7 @@ public static class AccessGuard
         EnsureIsNoteFile(path);
         if (!File.Exists(path))
         {
-            throw new FileNotFoundException($"Die Datei wurde nicht gefunden: {path}", path);
+            throw new FileNotFoundException(F("Die Datei wurde nicht gefunden: {0}", "The file was not found: {0}", path), path);
         }
     }
 
@@ -28,7 +28,7 @@ public static class AccessGuard
         EnsureIsNoteFile(path);
         if (File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly))
         {
-            throw new UnauthorizedAccessException($"Die Datei ist schreibgeschützt: {Path.GetFileName(path)}");
+            throw new UnauthorizedAccessException(F("Die Datei ist schreibgeschützt: {0}", "The file is read-only: {0}", Path.GetFileName(path)));
         }
     }
 
@@ -36,7 +36,7 @@ public static class AccessGuard
     public static EncryptionKey EnsureUnlocked(string path)
     {
         return EncryptionSession.TryGetKey(path)
-            ?? throw new UnauthorizedAccessException("Die Notiz ist verschlüsselt und nicht entsperrt.");
+            ?? throw new UnauthorizedAccessException(T("Die Notiz ist verschlüsselt und nicht entsperrt.", "The note is encrypted and not unlocked."));
     }
 
     public static void EnsureCanExport(string path)

@@ -13,10 +13,10 @@ With **MatCloud** (the cloud of the Thix apps, `../MatCloud`) the notes are the 
 in its general sync (app `note`). Installed by MatLauncher, ThixNote signs in with the sign-in the launcher left for it
 (`SyncService.ConnectFromLauncherAsync` at start, `CloudHandoff` of the contract: used once, kept while the cloud does not answer). ThixNote becomes **MatNote's desktop client**
 (docs/MATNOTE-CLIENT.md, MatNote docs/CLOUD-MODULE.md section 6): **libraries** side by side, each a notes folder – "Dieser Computer", a
-**MatNote server** (a standalone MatNote, its API for apps at `<server>/api/apps/v1`, signed in in the browser) or MatCloud; only the open one syncs. UI language German; code, comments and identifiers English. Formerly called **QuickNote** (`QuickNoteMigration`, the
+**MatNote server** (a standalone MatNote, its API for apps at `<server>/api/apps/v1`, signed in in the browser) or MatCloud; only the open one syncs. UI in **German and English** (MatDesign docs/LANGUAGES.md): the system decides, the setting Sprache/Language (Allgemein) overrides it at the next start; code, comments and identifiers English. Formerly called **QuickNote** (`QuickNoteMigration`, the
 encryption magic `QNSEC1` stays for compatibility).
 
-Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop 0.5.1** (the desktop toolkit of MatDesign), CommunityToolkit.Mvvm,
+Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop 0.6.1** (the desktop toolkit of MatDesign), CommunityToolkit.Mvvm,
 Markdig (export), Markdown.Avalonia (preview). The sister project **ThixClip** (`../ThixClip`) is the reference for structure,
 setup, update and tests; MatDesign (`../MatDesign`, docs/DESKTOP.md) holds the rules DESK, SETUP and TRAY that ThixNote follows
 ("Anwendung ins Tray minimieren", off by default: no tray icon and closing the window ends ThixNote; on: MatDesktop's tray, closing
@@ -46,14 +46,14 @@ only hides the window).
   PostgreSQL, the setup and a second user in the browser, the two tokens as rows of `public."AppDevice"` (`TokenHash` = SHA-256 hex)).
 - Run: `dotnet run --project src/ThixNote`; with `THIXNOTE_DATA_DIR=<folder>` an instance of its own (settings, logs and the
   notes in `<folder>/Notizen`), which never meets the installed one.
-- **Snapshots:** `dotnet run --project src/ThixNote -- --snapshot docs/images` draws every window headless from the sample
+- **Snapshots:** `dotnet run --project src/ThixNote -- --snapshot docs/images [--language en]` draws every window headless from the sample
   notes (`SampleNotes`), pinned clock 16.11.2026 14:32, version 1.1.0, ANNA-PC, light and dark: `setup-*`,
   `main-{notes,preview,locked,compact (the compact view),folded,settings,about}`, `main-settings-connections{-signin,-code,}` (Einstellungen ›
   Verbindungen with three libraries: the sign-in at a server, the code waiting for the browser, the open library connected – fixed values, no
   server; `SettingsPage.DisplayPathForSnapshot` shows Anna's folders), `main-shared{,-mine}` (Geteilt: a note of Bea open, then "Von mir geteilt"),
   `dialog-share` (Freigeben; both with fixed shares, no server), `main-links{,-preview}` (a prompt built from snippets: the links under the text, a Word
   note of the server in the list, then the preview with the linked notes in it), `dialog-{note-link,parameters}` (a fixed state of the transport, no server), `dialog-{password,rename}`,
-  `toast`. The README uses them; a new window or page goes into `Snapshot.cs`. No real path or note may show in a picture.
+  `toast`. The README uses them (German; `--language en` draws them in English); a new window or page goes into `Snapshot.cs`. No real path or note may show in a picture.
 - The Windows publish (win-x64) is a **trimmed** single file (`TrimMode=partial`, about 35 MB). `ThixNote.exe --self-test
   <report>` checks the published program (JSON, encryption, export, the cloud contract, sync index and
   token protection, the embedded document icon, the install options, COM, every window); CI runs it.
@@ -71,6 +71,15 @@ only hides the window).
   MatCloud (`src/MatCloud.Contract`): never edit it here. Copy it again with
   `node ../MatCloud/tools/contract-copy.js src/ThixNote.Core`; `SyncTests.The_copy_of_the_MatCloud_contract_is_unchanged` holds the
   files to `matcloud.version`. What the contract lacks is worked around here and asked for in MatCloud.
+- **Texts: German and English.** Every text a person reads is a pair, German first: `T("Speichern", "Save")` / `F("{0} Notizen", "{0} notes", n)` in `src/ThixNote`
+  (global static using of `MatDesktop.MatLanguage`), the same in `src/ThixNote.Core` (`CoreLanguage`), `{mat:T Speichern, Save}` in AXAML. `App.ApplyLanguage` (in `App.Initialize`,
+  from `AppSettings.Language`; `App.LanguageForTests` first) sets the cultures of the process; `Program.Main` starts with `MatRestart.WaitForPrevious`; "Jetzt neu starten" = `App.Restart`.
+  Data stays as it is: notes, their titles (= file names) and folders, the notes folder `Notizen`, the conflict copy "Titel (Konflikt Gerät)", "ThixNote <name>" of a new
+  library's folder, the sync index and JSON, logs and problem reports, `installer.json` (its type names are shown through `InstallerFileType.DisplayName`, which Explorer gets too).
+  ThixNote.Domain's exceptions are German; the UI shows a pair chosen by their type. Written once in the language of the program, then the person's: the welcome note, the name of the
+  first library ("Dieser Computer"), "Neue Notiz". The sample notes (`SampleNotes`) follow the language. Never change the German text of a pair without the tests (they read German:
+  `GermanTexts` pins it in both test projects, formats de-DE; `THIXNOTE_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner – run the tests once with it before a push);
+  `LanguageTests` looks at every window the snapshot draws in English (`Snapshot.InspectForTests`) and fails for a German word. The self test runs in German.
 
 ## Map
 

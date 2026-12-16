@@ -11,7 +11,7 @@ public partial class TabStrip : UserControl
     public TabStrip()
     {
         InitializeComponent();
-        ToolTip.SetTip(NewTabButton, $"Neue Notiz ({Ui.Shortcut("N")})");
+        ToolTip.SetTip(NewTabButton, F("Neue Notiz ({0})", "New note ({0})", Ui.Shortcut("N")));
         Tabs.DoubleTapped += (_, e) =>
         {
             if (e.Source is Control { DataContext: DocumentViewModel } && DataContext is NotesViewModel notes)

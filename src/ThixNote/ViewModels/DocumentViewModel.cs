@@ -31,7 +31,7 @@ public sealed partial class DocumentViewModel : ObservableObject
     [ObservableProperty] private bool isPreview;
     [ObservableProperty] private string unlockPassword = string.Empty;
     [ObservableProperty] private string unlockError = string.Empty;
-    [ObservableProperty] private string statusText = "Gespeichert";
+    [ObservableProperty] private string statusText = T("Gespeichert", "Saved");
     [ObservableProperty] private int line = 1;
     [ObservableProperty] private int column = 1;
 
@@ -60,16 +60,16 @@ public sealed partial class DocumentViewModel : ObservableObject
 
     public bool HasUnlockError => UnlockError.Length > 0;
 
-    public string TabTitle => string.IsNullOrWhiteSpace(Title) ? "Unbenannt" : Title;
+    public string TabTitle => string.IsNullOrWhiteSpace(Title) ? T("Unbenannt", "Untitled") : Title;
     public string FolderName => Path.GetFileName(Path.GetDirectoryName(FilePath)) ?? string.Empty;
     public int WordCount => Text.Split([' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries).Length;
-    public string WordCountText => WordCount == 1 ? "1 Wort" : $"{WordCount} Wörter";
-    public string CharacterCountText => Text.Length == 1 ? "1 Zeichen" : $"{Text.Length} Zeichen";
-    public string PositionText => $"Zeile {Line}, Spalte {Column}";
+    public string WordCountText => WordCount == 1 ? T("1 Wort", "1 word") : F("{0} Wörter", "{0} words", WordCount);
+    public string CharacterCountText => Text.Length == 1 ? T("1 Zeichen", "1 character") : F("{0} Zeichen", "{0} characters", Text.Length);
+    public string PositionText => F("Zeile {0}, Spalte {1}", "Line {0}, column {1}", Line, Column);
 
     public string KindText => Kind switch
     {
-        NoteFileKind.Encrypted => "Verschlüsselt",
+        NoteFileKind.Encrypted => T("Verschlüsselt", "Encrypted"),
         NoteFileKind.PlainText => "Text",
         _ => "Markdown",
     };
@@ -116,14 +116,14 @@ public sealed partial class DocumentViewModel : ObservableObject
         {
             NoteContent.Write(FilePath, Text);
             IsDirty = false;
-            StatusText = "Gespeichert";
+            StatusText = T("Gespeichert", "Saved");
             TakeTitleFromFirstLine();
             Saved?.Invoke(this);
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            StatusText = "Speichern fehlgeschlagen: " + exception.Message;
+            StatusText = F("Speichern fehlgeschlagen: {0}", "Saving failed: {0}", exception.Message);
             return false;
         }
     }
@@ -179,7 +179,7 @@ public sealed partial class DocumentViewModel : ObservableObject
         try
         {
             LoadContent();
-            StatusText = "Aus der Cloud aktualisiert";
+            StatusText = T("Aus der Cloud aktualisiert", "Updated from the cloud");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidPasswordException or InvalidNoteFileException)
         {
@@ -200,7 +200,7 @@ public sealed partial class DocumentViewModel : ObservableObject
         {
             var newPath = await Task.Run(() => NoteContent.Protect(oldPath, content, password));
             MoveTo(newPath);
-            StatusText = "Mit Kennwort geschützt";
+            StatusText = T("Mit Kennwort geschützt", "Protected with a password");
         }
         finally
         {
@@ -212,7 +212,7 @@ public sealed partial class DocumentViewModel : ObservableObject
     {
         Save();
         MoveTo(NoteContent.Unprotect(FilePath));
-        StatusText = "Kennwortschutz entfernt";
+        StatusText = T("Kennwortschutz entfernt", "Password protection removed");
     }
 
     [RelayCommand]
@@ -246,11 +246,16 @@ public sealed partial class DocumentViewModel : ObservableObject
             var content = await Task.Run(() => NoteContent.Unlock(path, password));
             ApplyUnlockedContent(content);
         }
-        catch (InvalidPasswordException exception)
+        catch (InvalidPasswordException)
         {
-            UnlockError = exception.Message;
+            // ThixNote.Domain's message is German only: the pair is chosen by the type
+            UnlockError = T("Das Kennwort ist falsch oder die Datei ist beschädigt.", "The password is wrong or the file is damaged.");
         }
-        catch (Exception exception) when (exception is IOException or InvalidNoteFileException or UnauthorizedAccessException)
+        catch (InvalidNoteFileException)
+        {
+            UnlockError = T("Keine gültige verschlüsselte ThixNote-Datei.", "Not a valid encrypted ThixNote file.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             UnlockError = exception.Message;
         }
@@ -410,7 +415,7 @@ public sealed partial class DocumentViewModel : ObservableObject
         }
 
         IsDirty = true;
-        StatusText = "Nicht gespeichert …";
+        StatusText = T("Nicht gespeichert …", "Not saved …");
         autosaveTimer.Stop();
         autosaveTimer.Start();
     }

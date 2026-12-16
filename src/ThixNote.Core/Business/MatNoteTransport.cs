@@ -296,7 +296,7 @@ internal sealed class MatNoteTransport(MatNoteClient client, string stateFile, s
             return new SyncPushResult(item.Collection, item.Key, 0, Applied: true);
         }
 
-        var data = NoteItems.Parse(item.Data) ?? throw new CloudException(HttpStatusCode.BadRequest, "Der Eintrag ist keine Notiz.");
+        var data = NoteItems.Parse(item.Data) ?? throw new CloudException(HttpStatusCode.BadRequest, T("Der Eintrag ist keine Notiz.", "The entry is not a note."));
         var (folderPath, title, type) = Split(data.Path);
         var folderId = folderPath is null ? null : await EnsureFolderAsync(folderPath, cancellationToken);
         var content = type == "protected" ? null : data.Content ?? string.Empty;

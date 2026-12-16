@@ -48,7 +48,7 @@ public sealed record BrowserSignIn(string ServerUrl, string DeviceName, DeviceLi
 public static class SyncService
 {
     private const int LongPollSeconds = 25;
-    private const string NotConnected = "Nicht verbunden";
+    private static string NotConnected => T("Nicht verbunden", "Not connected");
 
     private static readonly TimeSpan KickSettle = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan SwitchedOffWait = TimeSpan.FromMinutes(5);
@@ -92,16 +92,16 @@ public static class SyncService
         var device = CheckDeviceName(deviceName);
         if (string.IsNullOrWhiteSpace(userName))
         {
-            throw new BusinessException("Bitte den Benutzernamen angeben.", nameof(CloudSettings.UserName));
+            throw new BusinessException(T("Bitte den Benutzernamen angeben.", "Please enter the user name."), nameof(CloudSettings.UserName));
         }
 
         if (string.IsNullOrEmpty(password))
         {
-            throw new BusinessException("Bitte das Passwort angeben.", "Password");
+            throw new BusinessException(T("Bitte das Passwort angeben.", "Please enter the password."), "Password");
         }
 
         await DisconnectIfConnectedAsync();
-        SetStatus(new SyncStatus(CloudState.Connecting, "Verbinde …"));
+        SetStatus(new SyncStatus(CloudState.Connecting, T("Verbinde …", "Connecting …")));
         DeviceLoginResponse login;
         try
         {
@@ -112,7 +112,7 @@ public static class SyncService
         {
             SetStatus(new SyncStatus(CloudState.Off, NotConnected));
             throw exception is CloudException { IsUnauthorized: true }
-                ? new BusinessException("Benutzername oder Passwort stimmen nicht.", "Password")
+                ? new BusinessException(T("Benutzername oder Passwort stimmen nicht.", "The user name or password is wrong."), "Password")
                 : Explain(exception, url);
         }
         catch (OperationCanceledException)
@@ -238,7 +238,7 @@ public static class SyncService
         }
         catch (CloudException exception) when (exception.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed)
         {
-            throw new BusinessException("Unter dieser Adresse antwortet kein MatNote, das Geräte anmelden kann (ggf. MatNote aktualisieren).", nameof(CloudSettings.ServerUrl));
+            throw new BusinessException(T("Unter dieser Adresse antwortet kein MatNote, das Geräte anmelden kann (ggf. MatNote aktualisieren).", "No MatNote that can sign in devices answers at this address (update MatNote if needed)."), nameof(CloudSettings.ServerUrl));
         }
         catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
         {
@@ -266,7 +266,7 @@ public static class SyncService
 
                 if (DateTimeOffset.UtcNow > deadline)
                 {
-                    throw new BusinessException("Der Code ist abgelaufen – bitte erneut anmelden.", nameof(CloudSettings.ServerUrl));
+                    throw new BusinessException(T("Der Code ist abgelaufen – bitte erneut anmelden.", "The code has expired – please sign in again."), nameof(CloudSettings.ServerUrl));
                 }
 
                 await Task.Delay(interval, cancellationToken);
@@ -308,7 +308,7 @@ public static class SyncService
         SettingsService.UpdateCloud(_ => cloud with { ProtectedToken = protectedToken });
         NoteSync.Reset();
         Log.Info($"Connected to the MatNote server at {serverUrl}");
-        SetStatus(new SyncStatus(CloudState.Connecting, "Verbunden – gleiche die Notizen ab …"));
+        SetStatus(new SyncStatus(CloudState.Connecting, T("Verbunden – gleiche die Notizen ab …", "Connected – syncing the notes …")));
         if (!LoopDisabledForTests)
         {
             Start();
@@ -322,7 +322,7 @@ public static class SyncService
         var cloud = SettingsService.Get().Cloud;
         if (!cloud.IsConnected || !SpeaksMatNote(cloud) || ReadToken(cloud) is not { } token)
         {
-            throw new BusinessException("Freigaben gibt es für eine Bibliothek auf einem Server – diese ist nicht mit einem Server verbunden.");
+            throw new BusinessException(T("Freigaben gibt es für eine Bibliothek auf einem Server – diese ist nicht mit einem Server verbunden.", "Sharing is available for a library on a server – this one is not connected to a server."));
         }
 
         return CreateMatNoteClient(cloud, token);
@@ -354,7 +354,7 @@ public static class SyncService
     {
         var cloud = SettingsService.Get().Cloud;
         Stop();
-        SignedOut(cloud, "Dieses Gerät wurde in der Cloud entfernt – bitte neu anmelden.");
+        SignedOut(cloud, T("Dieses Gerät wurde in der Cloud entfernt – bitte neu anmelden.", "This device was removed in the cloud – please sign in again."));
     }
 
     /// <summary>The token of a connection leaves this computer (a library that is removed).</summary>
@@ -396,7 +396,7 @@ public static class SyncService
     {
         if (string.IsNullOrWhiteSpace(serverUrl))
         {
-            throw new BusinessException("Bitte die Adresse angeben.", nameof(CloudSettings.ServerUrl));
+            throw new BusinessException(T("Bitte die Adresse angeben.", "Please enter the address."), nameof(CloudSettings.ServerUrl));
         }
 
         try
@@ -405,7 +405,7 @@ public static class SyncService
         }
         catch (UriFormatException)
         {
-            throw new BusinessException("Das ist keine gültige Adresse (z. B. https://cloud.example.com).", nameof(CloudSettings.ServerUrl));
+            throw new BusinessException(T("Das ist keine gültige Adresse (z. B. https://cloud.example.com).", "That is not a valid address (e.g. https://cloud.example.com)."), nameof(CloudSettings.ServerUrl));
         }
     }
 
@@ -417,7 +417,7 @@ public static class SyncService
         var cloud = SettingsService.Get().Cloud;
         if (!cloud.IsConnected || AccessPolicy.IsCloudDisabled)
         {
-            SetStatus(new SyncStatus(CloudState.Off, AccessPolicy.IsCloudDisabled ? "Durch Richtlinie deaktiviert" : NotConnected));
+            SetStatus(new SyncStatus(CloudState.Off, AccessPolicy.IsCloudDisabled ? T("Durch Richtlinie deaktiviert", "Turned off by policy") : NotConnected));
             return;
         }
 
@@ -535,11 +535,11 @@ public static class SyncService
         {
             using var transport = await CreateTransportAsync(cloud, token, cancellationToken);
             await RoundAsync(transport, AccountKey(cloud), cancellationToken);
-            SetStatus(new SyncStatus(CloudState.Online, "Synchronisiert", AppClock.Now));
+            SetStatus(new SyncStatus(CloudState.Online, T("Synchronisiert", "Synced"), AppClock.Now));
         }
         catch (CloudException exception) when (exception.IsUnauthorized)
         {
-            SignedOut(cloud, "Dieses Gerät wurde in der Cloud entfernt – bitte neu anmelden.");
+            SignedOut(cloud, T("Dieses Gerät wurde in der Cloud entfernt – bitte neu anmelden.", "This device was removed in the cloud – please sign in again."));
         }
         catch (CloudException exception) when (exception.IsForbidden)
         {
@@ -585,7 +585,7 @@ public static class SyncService
             var token = ReadToken(cloud);
             if (!cloud.IsConnected || token is null)
             {
-                SignedOut(cloud, "Der Zugang zur Cloud fehlt – bitte neu anmelden.");
+                SignedOut(cloud, T("Der Zugang zur Cloud fehlt – bitte neu anmelden.", "Access to the cloud is missing – please sign in again."));
                 return;
             }
 
@@ -594,10 +594,10 @@ public static class SyncService
             try
             {
                 using var transport = await CreateTransportAsync(cloud, token, stopToken);
-                SetStatus(_status with { State = CloudState.Syncing, Message = "Synchronisiere …" });
+                SetStatus(_status with { State = CloudState.Syncing, Message = T("Synchronisiere …", "Syncing …") });
                 var account = AccountKey(cloud);
                 await RoundAsync(transport, account, stopToken);
-                SetStatus(new SyncStatus(CloudState.Online, "Synchronisiert", AppClock.Now));
+                SetStatus(new SyncStatus(CloudState.Online, T("Synchronisiert", "Synced"), AppClock.Now));
                 delay = TimeSpan.FromSeconds(2);
 
                 using var waitToken = CancellationTokenSource.CreateLinkedTokenSource(stopToken, kickToken);
@@ -614,7 +614,7 @@ public static class SyncService
             }
             catch (CloudException exception) when (exception.IsUnauthorized)
             {
-                SignedOut(cloud, "Dieses Gerät wurde in der Cloud entfernt – bitte neu anmelden.");
+                SignedOut(cloud, T("Dieses Gerät wurde in der Cloud entfernt – bitte neu anmelden.", "This device was removed in the cloud – please sign in again."));
                 return;
             }
             catch (CloudException exception) when (exception.IsForbidden)
@@ -626,7 +626,7 @@ public static class SyncService
             catch (Exception exception) when (IsCloudFailure(exception, stopToken))
             {
                 Log.Warning($"Sync: {exception.GetType().Name}: {exception.Message}");
-                SetStatus(new SyncStatus(CloudState.Offline, exception is CloudException ? exception.Message : "Cloud nicht erreichbar – neuer Versuch folgt", _status.LastSync));
+                SetStatus(new SyncStatus(CloudState.Offline, exception is CloudException ? exception.Message : T("Cloud nicht erreichbar – neuer Versuch folgt", "Cloud not reachable – trying again soon"), _status.LastSync));
                 delay = TimeSpan.FromSeconds(Math.Min(60, delay.TotalSeconds * 2));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -634,7 +634,7 @@ public static class SyncService
                 // The notes folder could not be read or written (or something unforeseen): the loop goes on. The message of a file
                 // error names the note, so only its kind and where it came from go into the log.
                 Log.Warning($"Sync: {exception.GetType().Name} {exception.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}");
-                SetStatus(new SyncStatus(CloudState.Offline, "Der Notizordner ließ sich nicht abgleichen – neuer Versuch folgt", _status.LastSync));
+                SetStatus(new SyncStatus(CloudState.Offline, T("Der Notizordner ließ sich nicht abgleichen – neuer Versuch folgt", "The notes folder could not be synced – trying again soon"), _status.LastSync));
                 delay = TimeSpan.FromSeconds(Math.Min(60, delay.TotalSeconds * 2));
             }
 
@@ -754,7 +754,7 @@ public static class SyncService
         SettingsService.UpdateCloud(_ => cloud with { ProtectedToken = protectedToken });
         NoteSync.Reset();
         Log.Info($"Connected to MatCloud at {url} as device {login.DeviceId}");
-        SetStatus(new SyncStatus(CloudState.Connecting, "Verbunden – gleiche die Notizen ab …"));
+        SetStatus(new SyncStatus(CloudState.Connecting, T("Verbunden – gleiche die Notizen ab …", "Connected – syncing the notes …")));
         if (!LoopDisabledForTests)
         {
             Start();
@@ -774,7 +774,7 @@ public static class SyncService
         var name = string.IsNullOrWhiteSpace(deviceName) ? AppInfo.MachineName : deviceName.Trim();
         if (name.Length > CloudContract.MaxDeviceNameLength)
         {
-            throw new BusinessException($"Der Gerätename ist zu lang (höchstens {CloudContract.MaxDeviceNameLength} Zeichen).", nameof(CloudSettings.DeviceName));
+            throw new BusinessException(F("Der Gerätename ist zu lang (höchstens {0} Zeichen).", "The device name is too long (at most {0} characters).", CloudContract.MaxDeviceNameLength), nameof(CloudSettings.DeviceName));
         }
 
         return name;
@@ -785,7 +785,7 @@ public static class SyncService
     {
         if (exception is not CloudException cloud)
         {
-            return new BusinessException($"Die Cloud ist unter {url} nicht erreichbar.", nameof(CloudSettings.ServerUrl));
+            return new BusinessException(F("Die Cloud ist unter {0} nicht erreichbar.", "The cloud can’t be reached at {0}.", url), nameof(CloudSettings.ServerUrl));
         }
 
         var field = cloud.Field?.ToLowerInvariant() switch

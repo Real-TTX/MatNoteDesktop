@@ -29,17 +29,17 @@ public partial class AboutPage : UserControl
         var result = UpdateService.LastResult;
         var available = result is { IsUpdateAvailable: true, Manifest: not null };
         var waiting = available && UpdateService.Downloaded?.Manifest.BuildNumber == result!.Manifest!.BuildNumber;
-        UpdateTitle.Text = available ? $"Version {result!.Manifest!.Version} ist verfügbar" : AppInfo.IsLocalBuild ? "Lokaler Build" : "Updates";
+        UpdateTitle.Text = available ? F("Version {0} ist verfügbar", "Version {0} is available", result!.Manifest!.Version) : AppInfo.IsLocalBuild ? T("Lokaler Build", "Local build") : "Updates";
         UpdateText.Text = waiting
-            ? "Sie ist geladen und wird installiert, wenn du ThixNote schließt."
+            ? T("Sie ist geladen und wird installiert, wenn du ThixNote schließt.", "It is downloaded and will be installed when you close ThixNote.")
             : available
-                ? "Installieren dauert nur einen Moment, deine Notizen bleiben, wie sie sind."
+                ? T("Installieren dauert nur einen Moment, deine Notizen bleiben, wie sie sind.", "Installing takes only a moment, your notes stay as they are.")
                 : AppInfo.IsLocalBuild
                     ? MatVersion.LocalNote(AppInfo.Channel)
                     : result is null
-                        ? "Noch nicht geprüft."
-                        : $"{result.Message} Zuletzt geprüft: {(UpdateService.LastCheck is { } last ? Ui.FormatDateTime(last) : "–")}.";
-        UpdateLabel.Text = available ? "Update installieren …" : "Nach Updates suchen …";
+                        ? T("Noch nicht geprüft.", "Not checked yet.")
+                        : F("{0} Zuletzt geprüft: {1}.", "{0} Last checked: {1}.", result.Message, UpdateService.LastCheck is { } last ? Ui.FormatDateTime(last) : "–");
+        UpdateLabel.Text = available ? T("Update installieren …", "Install update …") : T("Nach Updates suchen …", "Check for updates …");
         if (available)
         {
             UpdateButton.Themed("MatButton.Primary");

@@ -12,7 +12,7 @@ public static class NoteLibrary
     public const string MarkdownExtension = ".md";
     public const string PlainTextExtension = ".txt";
     public const string EncryptedExtension = ".txts";
-    public const string DefaultTitle = "Neue Notiz";
+    public static string DefaultTitle => T("Neue Notiz", "New note");
 
     private const int PreviewLength = 4_000;
 
@@ -94,10 +94,10 @@ public static class NoteLibrary
     }
 
     /// <summary>Creates an empty Markdown note with a unique name in the given folder.</summary>
-    public static string CreateNote(string folder, string title = DefaultTitle, string content = "")
+    public static string CreateNote(string folder, string? title = null, string content = "")
     {
         Directory.CreateDirectory(folder);
-        var path = MakeUniquePath(Path.Combine(folder, SanitizeTitle(title) + MarkdownExtension));
+        var path = MakeUniquePath(Path.Combine(folder, SanitizeTitle(title ?? DefaultTitle) + MarkdownExtension));
         AccessGuard.EnsureCanWrite(path);
         File.WriteAllText(path, content);
         SyncService.NotifyLocalChange();
@@ -109,7 +109,7 @@ public static class NoteLibrary
         var safeName = SanitizeTitle(name);
         if (safeName.Length == 0)
         {
-            throw new ArgumentException("Bitte einen Ordnernamen eingeben.", nameof(name));
+            throw new ArgumentException(T("Bitte einen Ordnernamen eingeben.", "Please enter a folder name."), nameof(name));
         }
 
         var path = Path.Combine(notesFolder, safeName);

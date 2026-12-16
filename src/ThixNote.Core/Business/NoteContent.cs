@@ -53,7 +53,7 @@ public static class NoteContent
         AccessGuard.EnsureCanWrite(path);
         if (NoteLibrary.GetKind(path) == NoteFileKind.Encrypted)
         {
-            throw new InvalidOperationException("Die Notiz ist bereits verschlüsselt.");
+            throw new InvalidOperationException(T("Die Notiz ist bereits verschlüsselt.", "The note is already encrypted."));
         }
 
         var key = NoteEncryption.CreateKey(password);

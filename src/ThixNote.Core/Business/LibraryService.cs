@@ -40,18 +40,18 @@ public static class LibraryService
         var title = (name ?? string.Empty).Trim();
         if (title.Length == 0)
         {
-            throw new BusinessException("Bitte der Bibliothek einen Namen geben.", nameof(LibrarySettings.Name));
+            throw new BusinessException(T("Bitte der Bibliothek einen Namen geben.", "Please give the library a name."), nameof(LibrarySettings.Name));
         }
 
         if (string.IsNullOrWhiteSpace(notesFolder) || !Path.IsPathRooted(notesFolder))
         {
-            throw new BusinessException("Bitte einen vollständigen Ordnerpfad wählen.", nameof(LibrarySettings.NotesFolder));
+            throw new BusinessException(T("Bitte einen vollständigen Ordnerpfad wählen.", "Please choose a full folder path."), nameof(LibrarySettings.NotesFolder));
         }
 
         var folder = Path.GetFullPath(notesFolder);
         if (All().Any(library => NoteLibrary.IsSamePath(FolderOf(library), folder)))
         {
-            throw new BusinessException("Dieser Ordner gehört schon zu einer Bibliothek.", nameof(LibrarySettings.NotesFolder));
+            throw new BusinessException(T("Dieser Ordner gehört schon zu einer Bibliothek.", "This folder already belongs to a library."), nameof(LibrarySettings.NotesFolder));
         }
 
         try
@@ -60,7 +60,7 @@ public static class LibraryService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            throw new BusinessException($"Der Ordner kann nicht verwendet werden: {exception.Message}", nameof(LibrarySettings.NotesFolder));
+            throw new BusinessException(F("Der Ordner kann nicht verwendet werden: {0}", "The folder can’t be used: {0}", exception.Message), nameof(LibrarySettings.NotesFolder));
         }
 
         var library = new LibrarySettings { Id = Guid.NewGuid().ToString("N"), Name = title, NotesFolder = folder };
@@ -98,7 +98,7 @@ public static class LibraryService
             return;
         }
 
-        var target = All().FirstOrDefault(library => library.Id == id) ?? throw new BusinessException("Diese Bibliothek gibt es nicht mehr.");
+        var target = All().FirstOrDefault(library => library.Id == id) ?? throw new BusinessException(T("Diese Bibliothek gibt es nicht mehr.", "This library no longer exists."));
         SyncService.Stop();
         SettingsService.UpdateLibraries(current => current with
         {
@@ -123,7 +123,7 @@ public static class LibraryService
         var title = (name ?? string.Empty).Trim();
         if (title.Length == 0)
         {
-            throw new BusinessException("Bitte der Bibliothek einen Namen geben.", nameof(LibrarySettings.Name));
+            throw new BusinessException(T("Bitte der Bibliothek einen Namen geben.", "Please give the library a name."), nameof(LibrarySettings.Name));
         }
 
         SettingsService.UpdateLibraries(settings => settings with { Libraries = Stored(settings).Select(l => l.Id == id ? l with { Name = title } : l).ToList() });
@@ -140,7 +140,7 @@ public static class LibraryService
         var settings = SettingsService.Get();
         if (id == ActiveId(settings))
         {
-            throw new BusinessException("Die geöffnete Bibliothek lässt sich nicht trennen – bitte erst eine andere öffnen.");
+            throw new BusinessException(T("Die geöffnete Bibliothek lässt sich nicht trennen – bitte erst eine andere öffnen.", "The open library can’t be disconnected – please open another one first."));
         }
 
         var library = Stored(settings).FirstOrDefault(l => l.Id == id);
@@ -177,7 +177,7 @@ public static class LibraryService
     internal static string TransportStateFileOf(string id) => Path.Combine(AppPaths.DataDirectory, $"matnote-state-{id}.json");
 
     /// <summary>The name a library of before gets: where its notes are kept.</summary>
-    internal static string DefaultName(CloudSettings cloud) => cloud.IsConnected ? cloud.Kind == CloudKind.MatNote ? "Server" : "MatCloud" : "Dieser Computer";
+    internal static string DefaultName(CloudSettings cloud) => cloud.IsConnected ? cloud.Kind == CloudKind.MatNote ? "Server" : "MatCloud" : T("Dieser Computer", "This computer");
 
     private static string ActiveId(AppSettings settings)
         => settings.ActiveLibraryId is { } id && settings.Libraries.Any(l => l.Id == id) ? id : settings.Libraries.FirstOrDefault()?.Id ?? MainId;

@@ -24,24 +24,24 @@ public sealed class SharedPage : UserControl
     public const string ByMeTab = "by-me";
 
     private readonly TabControl _tabs = new() { Margin = new Thickness(0, 12, 0, 0) };
-    private readonly TabItem _withMeTab = new() { Header = "Mit mir geteilt" };
-    private readonly TabItem _byMeTab = new() { Header = "Von mir geteilt" };
+    private readonly TabItem _withMeTab = new() { Header = T("Mit mir geteilt", "Shared with me") };
+    private readonly TabItem _byMeTab = new() { Header = T("Von mir geteilt", "Shared by me") };
     private readonly InfoBar _message = new() { Margin = new Thickness(0, 10, 0, 0) };
 
     private readonly ListBox _withMeList = new();
-    private readonly TextBlock _withMeEmpty = new() { Text = "Noch hat niemand etwas mit dir geteilt.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8) };
+    private readonly TextBlock _withMeEmpty = new() { Text = T("Noch hat niemand etwas mit dir geteilt.", "Nobody has shared anything with you yet."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8) };
     private readonly TextBlock _noteTitle = new() { FontSize = MatTokens.Type.FsLg, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _noteMeta = new();
     private readonly InfoBar _noteMessage = new() { Margin = new Thickness(0, 10, 0, 0) };
     private readonly TextBox _editor = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Classes = { "editor" } };
-    private readonly Button _save = new() { Content = new IconLabel { Icon = "check", Text = "Speichern" } };
-    private readonly Button _reload = new() { Content = new IconLabel { Icon = "refresh", Text = "Neu laden" } };
-    private readonly Button _openInBrowser = new() { Content = new IconLabel { Icon = "external", Text = "Im Browser öffnen" } };
+    private readonly Button _save = new() { Content = new IconLabel { Icon = "check", Text = T("Speichern", "Save") } };
+    private readonly Button _reload = new() { Content = new IconLabel { Icon = "refresh", Text = T("Neu laden", "Reload") } };
+    private readonly Button _openInBrowser = new() { Content = new IconLabel { Icon = "external", Text = T("Im Browser öffnen", "Open in the browser") } };
     private readonly Grid _notePane = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*"), IsVisible = false };
-    private readonly TextBlock _noNote = new() { Text = "Wähle links eine Notiz.", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _noNote = new() { Text = T("Wähle links eine Notiz.", "Choose a note on the left."), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
     private readonly StackPanel _byMeList = new() { Spacing = 8, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBlock _byMeEmpty = new() { Text = "Du hast noch nichts freigegeben. „Freigeben“ steht oben am Editor und bei einem Ordner über der Liste.", TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBlock _byMeEmpty = new() { Text = T("Du hast noch nichts freigegeben. „Freigeben“ steht oben am Editor und bei einem Ordner über der Liste.", "You haven’t shared anything yet. “Share” is at the top of the editor and, for a folder, above the list."), TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
 
     private SharedNote? _selected;
     private SharedNoteText? _opened;
@@ -64,17 +64,17 @@ public sealed class SharedPage : UserControl
         _noteMeta.Theme = Ui.Theme("MatText.Muted");
         _noNote.Theme = Ui.Theme("MatText.Muted");
         _save.Theme = Ui.Theme("MatButton.Primary");
-        AutomationProperties.SetName(_withMeList, "Mit mir geteilt");
-        AutomationProperties.SetName(_editor, "Text der geteilten Notiz");
-        ToolTip.SetTip(_save, $"Speichern ({Ui.Shortcut("S")})");
+        AutomationProperties.SetName(_withMeList, T("Mit mir geteilt", "Shared with me"));
+        AutomationProperties.SetName(_editor, T("Text der geteilten Notiz", "Text of the shared note"));
+        ToolTip.SetTip(_save, F("Speichern ({0})", "Save ({0})", Ui.Shortcut("S")));
         _message.Hide();
         _noteMessage.Hide();
 
         var heading = new StackPanel { Margin = new Thickness(28, 22, 28, 0) };
-        heading.Children.Add(new TextBlock { Text = "Geteilt", Theme = Ui.Theme("MatText.PageTitle") });
+        heading.Children.Add(new TextBlock { Text = T("Geteilt", "Shared"), Theme = Ui.Theme("MatText.PageTitle") });
         heading.Children.Add(new TextBlock
         {
-            Text = "Notizen anderer bleiben auf dem Server und werden nie Dateien in deinem Notizordner. Du siehst von ihnen nur den Namen, nie eine Liste von Personen.",
+            Text = T("Notizen anderer bleiben auf dem Server und werden nie Dateien in deinem Notizordner. Du siehst von ihnen nur den Namen, nie eine Liste von Personen.", "Notes of others stay on the server and never become files in your notes folder. You see only their name, never a list of people."),
             Theme = Ui.Theme("MatText.Muted"),
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 720,
@@ -284,7 +284,7 @@ public sealed class SharedPage : UserControl
         return item;
     }
 
-    private static string Permission(bool canEdit) => canEdit ? "Bearbeiten" : "Lesen";
+    private static string Permission(bool canEdit) => canEdit ? T("Bearbeiten", "Edit") : T("Lesen", "Read");
 
     private async Task OnSelectionChangedAsync()
     {
@@ -314,7 +314,7 @@ public sealed class SharedPage : UserControl
             _opened = null;
             _notePane.IsVisible = false;
             _noNote.IsVisible = true;
-            _noNote.Text = item?.Tag is SharedFolder folder ? $"Ordner von {folder.Owner} – wähle eine Notiz darin." : "Wähle links eine Notiz.";
+            _noNote.Text = item?.Tag is SharedFolder folder ? F("Ordner von {0} – wähle eine Notiz darin.", "Folder of {0} – choose a note in it.", folder.Owner) : T("Wähle links eine Notiz.", "Choose a note on the left.");
             return;
         }
 
@@ -355,7 +355,7 @@ public sealed class SharedPage : UserControl
         _notePane.IsVisible = true;
         _noteMessage.Hide();
         _noteTitle.Text = note.Title;
-        _noteMeta.Text = $"Von {note.Owner} · {(note.CanEdit ? "du darfst bearbeiten" : "nur lesen")}";
+        _noteMeta.Text = F("Von {0} · {1}", "From {0} · {1}", note.Owner, note.CanEdit ? T("du darfst bearbeiten", "you can edit") : T("nur lesen", "read only"));
         _isFilling = true;
         _editor.Text = text?.Text ?? string.Empty;
         _isFilling = false;
@@ -367,8 +367,8 @@ public sealed class SharedPage : UserControl
         if (text is null && !note.OpensHere)
         {
             _noteMessage.Show(note.Type == "protected"
-                ? "Eine geschützte Notiz öffnest du im Browser mit dem Kennwort, das dir die Person gesagt hat."
-                : "Diese Notiz ist kein Text (z. B. Rich Text, Word oder eine Datei) und öffnet sich im Browser.", InfoSeverity.Info);
+                ? T("Eine geschützte Notiz öffnest du im Browser mit dem Kennwort, das dir die Person gesagt hat.", "You open a protected note in the browser with the password the person told you.")
+                : T("Diese Notiz ist kein Text (z. B. Rich Text, Word oder eine Datei) und öffnet sich im Browser.", "This note isn’t text (rich text, Word or a file, for example) and opens in the browser."), InfoSeverity.Info);
         }
     }
 
@@ -400,12 +400,12 @@ public sealed class SharedPage : UserControl
 
             _opened = saved;
             _isDirty = (_editor.Text ?? string.Empty) != text;
-            _noteMessage.Show("Gespeichert.", InfoSeverity.Success);
+            _noteMessage.Show(T("Gespeichert.", "Saved."), InfoSeverity.Success);
             return true;
         }
         catch (SharedNoteChangedException changed)
         {
-            _noteMessage.Show("Die Notiz wurde inzwischen auf dem Server geändert. Deine Fassung steht noch hier – kopiere sie, bevor du „Neu laden“ wählst.", InfoSeverity.Warning);
+            _noteMessage.Show(T("Die Notiz wurde inzwischen auf dem Server geändert. Deine Fassung steht noch hier – kopiere sie, bevor du „Neu laden“ wählst.", "The note was changed on the server in the meantime. Your version is still here – copy it before you choose “Reload”."), InfoSeverity.Warning);
             _pendingCurrent = changed.Current;
             _save.IsEnabled = true;
             return false;
@@ -429,7 +429,7 @@ public sealed class SharedPage : UserControl
             return;
         }
 
-        if (_isDirty && !await ConfirmDialog.AskAsync(Ui.WindowOf(this), "Änderungen verwerfen?", "Deine Änderungen an dieser Notiz sind noch nicht gespeichert. Neu laden verwirft sie.", "Verwerfen", isDestructive: true))
+        if (_isDirty && !await ConfirmDialog.AskAsync(Ui.WindowOf(this), T("Änderungen verwerfen?", "Discard changes?"), T("Deine Änderungen an dieser Notiz sind noch nicht gespeichert. Neu laden verwirft sie.", "Your changes to this note aren’t saved yet. Reloading discards them."), T("Verwerfen", "Discard"), isDestructive: true))
         {
             return;
         }
@@ -456,8 +456,8 @@ public sealed class SharedPage : UserControl
         }
 
         _byMeEmpty.Text = hasList
-            ? "Du hast noch nichts freigegeben. „Freigeben“ steht oben am Editor und bei einem Ordner über der Liste."
-            : "Dieser Server zeigt die Liste noch nicht (MatNote aktualisieren). Freigeben geht trotzdem: oben am Editor und bei einem Ordner über der Liste.";
+            ? T("Du hast noch nichts freigegeben. „Freigeben“ steht oben am Editor und bei einem Ordner über der Liste.", "You haven’t shared anything yet. “Share” is at the top of the editor and, for a folder, above the list.")
+            : T("Dieser Server zeigt die Liste noch nicht (MatNote aktualisieren). Freigeben geht trotzdem: oben am Editor und bei einem Ordner über der Liste.", "This server doesn’t show the list yet (update MatNote). Sharing still works: at the top of the editor and, for a folder, above the list.");
         _byMeEmpty.IsVisible = shares.Count == 0;
     }
 
@@ -471,18 +471,18 @@ public sealed class SharedPage : UserControl
         }
         else
         {
-            details.Add(share.HasPassword ? "mit Passwort" : "ohne Passwort");
-            details.Add(share.AllowDownload ? "Herunterladen erlaubt" : "kein Herunterladen");
+            details.Add(share.HasPassword ? T("mit Passwort", "with password") : T("ohne Passwort", "without password"));
+            details.Add(share.AllowDownload ? T("Herunterladen erlaubt", "download allowed") : T("kein Herunterladen", "no download"));
         }
 
         if (share.Until is { } until)
         {
-            details.Add($"bis {until.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)}");
+            details.Add(F("bis {0:d}", "until {0:d}", until));
         }
 
         if (share.IsLink && share.Views > 0)
         {
-            details.Add(share.Views == 1 ? "1 Aufruf" : $"{share.Views} Aufrufe");
+            details.Add(share.Views == 1 ? T("1 Aufruf", "1 view") : F("{0} Aufrufe", "{0} views", share.Views));
         }
 
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
@@ -496,11 +496,11 @@ public sealed class SharedPage : UserControl
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         if (share.Url is { } link)
         {
-            actions.Children.Add(IconButton("copy", "Link kopieren", $"Link für {title} kopieren", () => Ui.CopyToClipboard(this, link)));
+            actions.Children.Add(IconButton("copy", T("Link kopieren", "Copy link"), F("Link für {0} kopieren", "Copy link for {0}", title), () => Ui.CopyToClipboard(this, link)));
         }
 
         var target = new ShareTarget(share.NoteId, share.FolderId, title);
-        actions.Children.Add(IconButton("edit", "Freigabe bearbeiten", $"Freigaben von {title} bearbeiten", async () =>
+        actions.Children.Add(IconButton("edit", T("Freigabe bearbeiten", "Edit share"), F("Freigaben von {0} bearbeiten", "Edit shares of {0}", title), async () =>
         {
             if (EditShares is not null)
             {
@@ -508,7 +508,7 @@ public sealed class SharedPage : UserControl
                 await RefreshAsync();
             }
         }));
-        actions.Children.Add(IconButton("x", "Beenden", $"Freigabe von {title} für {share.Who} beenden", () => _ = StopAsync(share, title)));
+        actions.Children.Add(IconButton("x", T("Beenden", "Stop"), F("Freigabe von {0} für {1} beenden", "Stop sharing {0} with {1}", title, share.Who), () => _ = StopAsync(share, title)));
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         grid.Children.Add(new MatIcon { Icon = share.FolderId is not null ? "folder" : share.IsLink ? "link" : "file-text", Size = 20, Margin = new Thickness(0, 2, 14, 0), VerticalAlignment = VerticalAlignment.Top });
@@ -532,8 +532,8 @@ public sealed class SharedPage : UserControl
 
     private async Task StopAsync(NoteShare share, string title)
     {
-        var what = share.IsLink ? "Der Link funktioniert danach nicht mehr." : $"{share.Who} sieht „{title}“ danach nicht mehr.";
-        if (!await ConfirmDialog.AskAsync(Ui.WindowOf(this), "Freigabe beenden?", what, "Beenden", isDestructive: true))
+        var what = share.IsLink ? T("Der Link funktioniert danach nicht mehr.", "The link stops working.") : F("{0} sieht „{1}“ danach nicht mehr.", "{0} won’t see “{1}” anymore.", share.Who, title);
+        if (!await ConfirmDialog.AskAsync(Ui.WindowOf(this), T("Freigabe beenden?", "Stop sharing?"), what, T("Beenden", "Stop"), isDestructive: true))
         {
             return;
         }

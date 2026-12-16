@@ -18,15 +18,15 @@ namespace ThixNote.Dialogs;
 public sealed class NoteLinkDialog : MatWindow
 {
     private readonly string? _exceptPath;
-    private readonly TextBox _search = new() { Watermark = "Titel suchen" };
+    private readonly TextBox _search = new() { Watermark = T("Titel suchen", "Search titles") };
     private readonly ListBox _list = new() { MaxHeight = 320, MinHeight = 120 };
-    private readonly TextBlock _none = new() { Text = "Keine Notiz gefunden.", Margin = new Thickness(4, 10) };
+    private readonly TextBlock _none = new() { Text = T("Keine Notiz gefunden.", "No note found."), Margin = new Thickness(4, 10) };
     private NoteLinkCandidate? _result;
 
     private NoteLinkDialog(string? query, string? exceptPath)
     {
         _exceptPath = exceptPath;
-        Title = "Notiz verlinken";
+        Title = T("Notiz verlinken", "Link to a note");
         Width = 480;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -36,21 +36,21 @@ public sealed class NoteLinkDialog : MatWindow
         _search.Theme = Ui.Theme("MatSearchBox");
         _list.Theme = Ui.Theme("MatList");
         _none.Theme = Ui.Theme("MatText.Muted");
-        AutomationProperties.SetName(_search, "Notiz suchen");
-        AutomationProperties.SetName(_list, "Notizen");
+        AutomationProperties.SetName(_search, T("Notiz suchen", "Search for a note"));
+        AutomationProperties.SetName(_list, T("Notizen", "Notes"));
 
         var heading = new TextBlock { Text = Title, FontSize = MatTokens.Type.FsLg, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
         var intro = new TextBlock
         {
-            Text = "Der Link führt zur Notiz – in ThixNote und im Browser. Eine Notiz, die noch nicht abgeglichen ist, lässt sich noch nicht verlinken.",
+            Text = T("Der Link führt zur Notiz – in ThixNote und im Browser. Eine Notiz, die noch nicht abgeglichen ist, lässt sich noch nicht verlinken.", "The link leads to the note – in ThixNote and in the browser. A note that isn’t synced yet can’t be linked yet."),
             Theme = Ui.Theme("MatText.Muted"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 12),
         };
 
-        var take = new Button { Content = new IconLabel { Icon = "check", Text = "Verlinken" }, IsDefault = true, Theme = Ui.Theme("MatButton.Primary") };
+        var take = new Button { Content = new IconLabel { Icon = "check", Text = T("Verlinken", "Link") }, IsDefault = true, Theme = Ui.Theme("MatButton.Primary") };
         take.Click += (_, _) => Take();
-        var cancel = new Button { Content = new IconLabel { Icon = "x", Text = "Abbrechen" }, IsCancel = true };
+        var cancel = new Button { Content = new IconLabel { Icon = "x", Text = T("Abbrechen", "Cancel") }, IsCancel = true };
         cancel.Click += (_, _) => Close();
         _list.DoubleTapped += (_, _) => Take();
 
@@ -151,7 +151,7 @@ public sealed class NoteLinkDialog : MatWindow
         grid.Children.Add(icon);
         var texts = new StackPanel { Spacing = 1 };
         texts.Children.Add(new TextBlock { Text = candidate.Title, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        var where = candidate.OpensInBrowser ? NoteLinks.TypeText(candidate.Type ?? string.Empty) + " · im Browser" : candidate.Folder;
+        var where = candidate.OpensInBrowser ? NoteLinks.TypeText(candidate.Type ?? string.Empty) + T(" · im Browser", " · in the browser") : candidate.Folder;
         if (where.Length > 0)
         {
             texts.Children.Add(new TextBlock { Text = where, Theme = Ui.Theme("MatText.Muted"), FontSize = MatTokens.Type.FsSm, TextTrimming = TextTrimming.CharacterEllipsis });

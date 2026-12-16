@@ -65,6 +65,9 @@ public partial class SettingsPage : UserControl
             }
         });
         TrayRow.Description = TrayBehavior.Description;
+        PolicyHelpText.Text = T(
+            "Administratoren können ThixNote per Richtlinie einschränken (LockConfiguration, DisableCloud, DisableUpdates) – unter Windows in HKLM\\SOFTWARE\\Policies\\ThixNote, unter macOS per Konfigurationsprofil info.schmoldt.thixnote.",
+            "Administrators can restrict ThixNote by policy (LockConfiguration, DisableCloud, DisableUpdates) – on Windows in HKLM\\SOFTWARE\\Policies\\ThixNote, on macOS with the configuration profile info.schmoldt.thixnote.");
         TraySwitch.IsCheckedChanged += (_, _) => Apply(() => SettingsService.Update(settings => settings with { MinimizeToTray = TraySwitch.IsChecked == true }));
         LanguageRow.LanguageChanged += (_, language) => Apply(() => SettingsService.Update(settings => settings with { Language = language }));
         LanguageRow.RestartRequested += (_, _) => App.Instance.Restart();
@@ -74,8 +77,8 @@ public partial class SettingsPage : UserControl
         CompactModeRow.Description += $" ({Ui.Shortcut("K", shift: true)}).";
         CheckUpdatesSwitch.IsCheckedChanged += (_, _) => Apply(() => SettingsService.Update(settings => settings with { CheckForUpdates = CheckUpdatesSwitch.IsChecked == true }));
         AutoInstallSwitch.IsCheckedChanged += (_, _) => Apply(() => SettingsService.Update(settings => settings with { InstallUpdatesAutomatically = AutoInstallSwitch.IsChecked == true }));
-        ToolTip.SetTip(ZoomOutButton, $"Verkleinern ({Ui.Shortcut("-")})");
-        ToolTip.SetTip(ZoomInButton, $"Vergrößern ({Ui.Shortcut("+")})");
+        ToolTip.SetTip(ZoomOutButton, F("Verkleinern ({0})", "Zoom out ({0})", Ui.Shortcut("-")));
+        ToolTip.SetTip(ZoomInButton, F("Vergrößern ({0})", "Zoom in ({0})", Ui.Shortcut("+")));
         _notes.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(NotesViewModel.Zoom) or nameof(NotesViewModel.WordWrap) or nameof(NotesViewModel.IsCompactMode))
@@ -146,7 +149,7 @@ public partial class SettingsPage : UserControl
             {
                 "release" => "Release (main)",
                 "nightly" => "Nightly (dev)",
-                _ => "Lokaler Build – keine Updates",
+                _ => T("Lokaler Build – keine Updates", "Local build – no updates"),
             };
             CheckUpdatesSwitch.IsChecked = settings.CheckForUpdates;
             AutoInstallSwitch.IsChecked = settings.InstallUpdatesAutomatically;
@@ -156,8 +159,8 @@ public partial class SettingsPage : UserControl
             if (!UpdateService.CanUpdate)
             {
                 UpdateMessage.Show(AccessPolicy.AreUpdatesDisabled
-                    ? "Updates wurden von deiner Organisation abgeschaltet."
-                    : MatVersion.LocalNote(AppInfo.Channel) ?? "Lokaler Build – keine Updates.", InfoSeverity.Info);
+                    ? T("Updates wurden von deiner Organisation abgeschaltet.", "Updates were turned off by your organization.")
+                    : MatVersion.LocalNote(AppInfo.Channel) ?? T("Lokaler Build – keine Updates.", "Local build – no updates."), InfoSeverity.Info);
             }
             else
             {
@@ -209,7 +212,7 @@ public partial class SettingsPage : UserControl
         InstallUpdateButton.IsVisible = result.IsUpdateAvailable;
         var waiting = UpdateService.Downloaded is { } downloaded && downloaded.Manifest.BuildNumber == result.Manifest?.BuildNumber;
         UpdateMessage.Show(
-            waiting ? $"{result.Message} Sie ist geladen und wird installiert, wenn du ThixNote schließt." : result.Message,
+            waiting ? F("{0} Sie ist geladen und wird installiert, wenn du ThixNote schließt.", "{0} It is downloaded and will be installed when you close ThixNote.", result.Message) : result.Message,
             result.IsUpdateAvailable ? InfoSeverity.Success : InfoSeverity.Info);
         LastCheckText.Text = UpdateService.LastCheck is { } last ? Ui.FormatDateTime(last) : "–";
     }
@@ -222,7 +225,7 @@ public partial class SettingsPage : UserControl
         }
 
         var start = await storage.TryGetFolderFromPathAsync(SettingsService.NotesFolder);
-        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Notizordner wählen", SuggestedStartLocation = start });
+        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = T("Notizordner wählen", "Choose the notes folder"), SuggestedStartLocation = start });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } folder)
         {
             return;
@@ -276,7 +279,7 @@ public partial class SettingsPage : UserControl
         }
         catch (Exception exception) when (exception is BusinessException or HttpRequestException or IOException or System.ComponentModel.Win32Exception)
         {
-            UpdateMessage.Show($"Das Update ist fehlgeschlagen: {exception.Message}", InfoSeverity.Error);
+            UpdateMessage.Show(F("Das Update ist fehlgeschlagen: {0}", "The update failed: {0}", exception.Message), InfoSeverity.Error);
             InstallUpdateButton.IsEnabled = CheckUpdateButton.IsEnabled = true;
             UpdateProgress.IsVisible = false;
         }
@@ -329,7 +332,7 @@ public partial class SettingsPage : UserControl
         }
 
         LoadLibraries(active.Id);
-        ActiveLibraryTitle.Text = $"Geöffnete Bibliothek: {active.Name}";
+        ActiveLibraryTitle.Text = F("Geöffnete Bibliothek: {0}", "Open library: {0}", active.Name);
         var status = SyncService.Status;
         var waiting = CloudCode.IsVisible;
         CloudSignIn.IsVisible = !cloud.IsConnected && !waiting;
@@ -337,7 +340,9 @@ public partial class SettingsPage : UserControl
         CloudSignIn.IsEnabled = !AccessPolicy.IsCloudDisabled;
         if (AccessPolicy.IsCloudDisabled)
         {
-            CloudMessage.Show("Von deiner Organisation festgelegt: das Abgleichen mit einem Server oder mit MatCloud ist ausgeschaltet (Richtlinie DisableCloud).", InfoSeverity.Warning);
+            CloudMessage.Show(T(
+                "Von deiner Organisation festgelegt: das Abgleichen mit einem Server oder mit MatCloud ist ausgeschaltet (Richtlinie DisableCloud).",
+                "Set by your organization: syncing with a server or with MatCloud is turned off (policy DisableCloud)."), InfoSeverity.Warning);
         }
         else if (status.State == CloudState.SignedOut)
         {
@@ -349,12 +354,14 @@ public partial class SettingsPage : UserControl
             var toServer = _connectKind == CloudKind.MatNote;
             ConnectChoice.IsVisible = _connectKind is null;
             ConnectForm.IsVisible = _connectKind is not null;
-            ServerUrlField.Label = toServer ? "Adresse des Servers" : "Adresse der MatCloud";
-            ServerUrlField.Hint = toServer ? "Die Adresse deines MatNote, z. B. https://notes.example.com" : "Die Adresse deiner MatCloud, z. B. https://cloud.example.com";
+            ServerUrlField.Label = toServer ? T("Adresse des Servers", "Server address") : T("Adresse der MatCloud", "MatCloud address");
+            ServerUrlField.Hint = toServer
+                ? T("Die Adresse deines MatNote, z. B. https://notes.example.com", "The address of your MatNote, e.g. https://notes.example.com")
+                : T("Die Adresse deiner MatCloud, z. B. https://cloud.example.com", "The address of your MatCloud, e.g. https://cloud.example.com");
             AutomationProperties.SetName(ServerUrlBox, ServerUrlField.Label);
             DeviceNameField.Hint = toServer
-                ? "So erscheint dieser Computer im MatNote bei den verbundenen Apps."
-                : "So erscheint dieser Computer in MatCloud unter „Geräte“.";
+                ? T("So erscheint dieser Computer im MatNote bei den verbundenen Apps.", "This is how this computer appears in MatNote under the connected apps.")
+                : T("So erscheint dieser Computer in MatCloud unter „Geräte“.", "This is how this computer appears in MatCloud under “Devices”.");
             ShowPasswordSignInButton.IsVisible = !toServer;
             PasswordSignIn.IsVisible &= !toServer;
             if (string.IsNullOrEmpty(ServerUrlBox.Text) && _connectKind == cloud.Kind)
@@ -417,7 +424,7 @@ public partial class SettingsPage : UserControl
         title.Children.Add(new TextBlock { Text = library.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
         if (isOpen)
         {
-            title.Children.Add(new Border { Theme = Ui.Theme("MatBadge.Soft"), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = "Geöffnet" } });
+            title.Children.Add(new Border { Theme = Ui.Theme("MatBadge.Soft"), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = T("Geöffnet", "Open") } });
         }
 
         var folder = LibraryService.FolderOf(library);
@@ -429,18 +436,18 @@ public partial class SettingsPage : UserControl
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         if (!isOpen)
         {
-            var open = new Button { Content = new IconLabel { Icon = "folder-open", Text = "Öffnen" } };
-            AutomationProperties.SetName(open, $"Bibliothek {library.Name} öffnen");
+            var open = new Button { Content = new IconLabel { Icon = "folder-open", Text = T("Öffnen", "Open") } };
+            AutomationProperties.SetName(open, F("Bibliothek {0} öffnen", "Open library {0}", library.Name));
             open.Click += (_, _) => OpenLibrary(library.Id);
             actions.Children.Add(open);
         }
 
         if (!locked)
         {
-            actions.Children.Add(CardButton("edit", "Umbenennen", $"Bibliothek {library.Name} umbenennen", () => _ = RenameLibraryAsync(library)));
+            actions.Children.Add(CardButton("edit", T("Umbenennen", "Rename"), F("Bibliothek {0} umbenennen", "Rename library {0}", library.Name), () => _ = RenameLibraryAsync(library)));
             if (!isOpen)
             {
-                actions.Children.Add(CardButton("logout", "Trennen", $"Bibliothek {library.Name} trennen", () => _ = RemoveLibraryAsync(library)));
+                actions.Children.Add(CardButton("logout", T("Trennen", "Disconnect"), F("Bibliothek {0} trennen", "Disconnect library {0}", library.Name), () => _ = RemoveLibraryAsync(library)));
             }
         }
 
@@ -451,7 +458,7 @@ public partial class SettingsPage : UserControl
         Grid.SetColumn(actions, 2);
         grid.Children.Add(actions);
         var card = new Border { Theme = Ui.Theme("MatCard"), Child = grid };
-        AutomationProperties.SetName(card, isOpen ? $"{library.Name}, geöffnet" : library.Name);
+        AutomationProperties.SetName(card, isOpen ? F("{0}, geöffnet", "{0}, open", library.Name) : library.Name);
         return card;
     }
 
@@ -474,7 +481,7 @@ public partial class SettingsPage : UserControl
 
     private async Task RenameLibraryAsync(LibrarySettings library)
     {
-        if (Ui.WindowOf(this) is not { } window || await TextInputDialog.AskAsync(window, "Bibliothek umbenennen", "Name", library.Name) is not { } name)
+        if (Ui.WindowOf(this) is not { } window || await TextInputDialog.AskAsync(window, T("Bibliothek umbenennen", "Rename library"), "Name", library.Name) is not { } name)
         {
             return;
         }
@@ -486,10 +493,10 @@ public partial class SettingsPage : UserControl
     /// <summary>"Trennen": the library leaves this computer's list; its folder, its notes and those on the server stay.</summary>
     private async Task RemoveLibraryAsync(LibrarySettings library)
     {
-        var elsewhere = library.Cloud.IsConnected ? ", die auf dem Server ebenso" : string.Empty;
-        if (!await ConfirmDialog.AskAsync(Ui.WindowOf(this), "Bibliothek trennen?",
-                $"„{library.Name}“ verschwindet aus ThixNote auf diesem Computer. Der Notizordner und seine Notizen bleiben, wie sie sind{elsewhere}.",
-                "Trennen", isDestructive: true))
+        var elsewhere = library.Cloud.IsConnected ? T(", die auf dem Server ebenso", ", and so do those on the server") : string.Empty;
+        if (!await ConfirmDialog.AskAsync(Ui.WindowOf(this), T("Bibliothek trennen?", "Disconnect library?"),
+                F("„{0}“ verschwindet aus ThixNote auf diesem Computer. Der Notizordner und seine Notizen bleiben, wie sie sind{1}.", "“{0}” disappears from ThixNote on this computer. The notes folder and its notes stay as they are{1}.", library.Name, elsewhere),
+                T("Trennen", "Disconnect"), isDestructive: true))
         {
             return;
         }
@@ -535,7 +542,7 @@ public partial class SettingsPage : UserControl
             return;
         }
 
-        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Notizordner der Bibliothek wählen" });
+        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = T("Notizordner der Bibliothek wählen", "Choose the notes folder of the library") });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is { } folder)
         {
             LibraryFolderBox.Text = folder;
@@ -578,8 +585,8 @@ public partial class SettingsPage : UserControl
         _connectKind = kind;
         ServerUrlBox.Text = UserNameBox.Text = PasswordBox.Text = string.Empty;
         CloudMessage.Show(kind is null
-            ? $"Die Bibliothek „{library.Name}“ ist angelegt und geöffnet."
-            : $"Die Bibliothek „{library.Name}“ ist angelegt und geöffnet. Melde sie jetzt an, damit ihre Notizen abgeglichen werden.", InfoSeverity.Success);
+            ? F("Die Bibliothek „{0}“ ist angelegt und geöffnet.", "The library “{0}” is created and open.", library.Name)
+            : F("Die Bibliothek „{0}“ ist angelegt und geöffnet. Melde sie jetzt an, damit ihre Notizen abgeglichen werden.", "The library “{0}” is created and open. Sign it in now so its notes sync.", library.Name), InfoSeverity.Success);
         LoadCloud();
         if (kind is not null)
         {
@@ -623,8 +630,10 @@ public partial class SettingsPage : UserControl
         LinkCodeText.Text = code;
         LinkUrlText.Text = url;
         LinkHintText.Text = kind == CloudKind.MatNote
-            ? "Der Browser zeigt die Seite deines MatNote. Melde dich dort an, vergleiche den Code und erlaube den Zugriff – ThixNote verbindet sich dann von selbst."
-            : "Der Browser zeigt die Anmeldeseite deiner MatCloud. Melde dich dort an, vergleiche den Code und bestätige ihn – ThixNote verbindet sich dann von selbst.";
+            ? T("Der Browser zeigt die Seite deines MatNote. Melde dich dort an, vergleiche den Code und erlaube den Zugriff – ThixNote verbindet sich dann von selbst.",
+                "The browser shows the page of your MatNote. Sign in there, compare the code and allow access – ThixNote then connects by itself.")
+            : T("Der Browser zeigt die Anmeldeseite deiner MatCloud. Melde dich dort an, vergleiche den Code und bestätige ihn – ThixNote verbindet sich dann von selbst.",
+                "The browser shows the sign-in page of your MatCloud. Sign in there, compare the code and confirm it – ThixNote then connects by itself.");
         CloudCode.IsVisible = true;
         CloudSignIn.IsVisible = CloudConnected.IsVisible = false;
     }
@@ -693,7 +702,7 @@ public partial class SettingsPage : UserControl
                 Ui.OpenExternal(signIn.VerificationUrl);
                 CancelSignInButton.Focus();
                 await SyncService.FinishServerSignInAsync(signIn, cancel.Token);
-                CloudMessage.Show("Verbunden. Die Notizen dieser Bibliothek werden jetzt mit dem Server abgeglichen.", InfoSeverity.Success);
+                CloudMessage.Show(T("Verbunden. Die Notizen dieser Bibliothek werden jetzt mit dem Server abgeglichen.", "Connected. The notes of this library now sync with the server."), InfoSeverity.Success);
             }
             else
             {
@@ -702,12 +711,12 @@ public partial class SettingsPage : UserControl
                 Ui.OpenExternal(signIn.VerificationUrl);
                 CancelSignInButton.Focus();
                 await SyncService.FinishBrowserSignInAsync(signIn, cancel.Token);
-                CloudMessage.Show("Verbunden. Die Notizen dieser Bibliothek werden jetzt mit MatCloud abgeglichen.", InfoSeverity.Success);
+                CloudMessage.Show(T("Verbunden. Die Notizen dieser Bibliothek werden jetzt mit MatCloud abgeglichen.", "Connected. The notes of this library now sync with MatCloud."), InfoSeverity.Success);
             }
         }
         catch (OperationCanceledException)
         {
-            CloudMessage.Show("Die Anmeldung wurde abgebrochen.", InfoSeverity.Info);
+            CloudMessage.Show(T("Die Anmeldung wurde abgebrochen.", "The sign-in was canceled."), InfoSeverity.Info);
         }
         catch (BusinessException exception)
         {
@@ -737,7 +746,7 @@ public partial class SettingsPage : UserControl
         {
             await SyncService.ConnectAsync(ServerUrlBox.Text ?? string.Empty, UserNameBox.Text ?? string.Empty, PasswordBox.Text ?? string.Empty, DeviceNameBox.Text ?? string.Empty);
             PasswordBox.Text = string.Empty;
-            CloudMessage.Show("Verbunden. Die Notizen dieser Bibliothek werden jetzt mit MatCloud abgeglichen.", InfoSeverity.Success);
+            CloudMessage.Show(T("Verbunden. Die Notizen dieser Bibliothek werden jetzt mit MatCloud abgeglichen.", "Connected. The notes of this library now sync with MatCloud."), InfoSeverity.Success);
         }
         catch (BusinessException exception)
         {
@@ -785,7 +794,7 @@ public partial class SettingsPage : UserControl
     private void OnSyncNowClick(object? sender, RoutedEventArgs e)
     {
         SyncService.Kick();
-        CloudStateText.Text = "Synchronisiere …";
+        CloudStateText.Text = T("Synchronisiere …", "Syncing …");
     }
 
     /// <summary>The notes in the browser: MatNote itself, or the pages of ThixNote in MatCloud.</summary>
@@ -800,16 +809,18 @@ public partial class SettingsPage : UserControl
     {
         var cloud = SettingsService.Get().Cloud;
         var message = cloud.Kind == CloudKind.MatNote
-            ? $"Diese Bibliothek gleicht nicht mehr mit {LibraryWords.Host(cloud.ServerUrl)} ab, und der Server vergisst dieses Gerät. Die Notizen auf diesem Computer und auf dem Server bleiben, wie sie sind."
-            : "Dieser Computer wird aus deinem MatCloud-Konto entfernt und gleicht nicht mehr ab. Die Notizen auf diesem Computer bleiben, wie sie sind.";
-        if (!await ConfirmDialog.AskAsync(Ui.WindowOf(this), "Verbindung trennen?", message, "Trennen", isDestructive: true))
+            ? F("Diese Bibliothek gleicht nicht mehr mit {0} ab, und der Server vergisst dieses Gerät. Die Notizen auf diesem Computer und auf dem Server bleiben, wie sie sind.",
+                "This library no longer syncs with {0}, and the server forgets this device. The notes on this computer and on the server stay as they are.", LibraryWords.Host(cloud.ServerUrl))
+            : T("Dieser Computer wird aus deinem MatCloud-Konto entfernt und gleicht nicht mehr ab. Die Notizen auf diesem Computer bleiben, wie sie sind.",
+                "This computer is removed from your MatCloud account and no longer syncs. The notes on this computer stay as they are.");
+        if (!await ConfirmDialog.AskAsync(Ui.WindowOf(this), T("Verbindung trennen?", "Disconnect?"), message, T("Trennen", "Disconnect"), isDestructive: true))
         {
             return;
         }
 
         await SyncService.DisconnectAsync();
         _connectKind = null;
-        CloudMessage.Show("Getrennt. Die Notizen auf diesem Computer bleiben, wie sie sind.", InfoSeverity.Info);
+        CloudMessage.Show(T("Getrennt. Die Notizen auf diesem Computer bleiben, wie sie sind.", "Disconnected. The notes on this computer stay as they are."), InfoSeverity.Info);
         LoadCloud();
     }
 

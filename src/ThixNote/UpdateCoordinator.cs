@@ -70,11 +70,11 @@ internal static class UpdateCoordinator
             {
                 await UpdateService.DownloadAsync(manifest);
                 Changed?.Invoke(null, EventArgs.Empty);
-                Notify(manifest, $"Version {manifest.Version} wird installiert, wenn du ThixNote schließt. Deine Notizen bleiben, wie sie sind.");
+                Notify(manifest, F("Version {0} wird installiert, wenn du ThixNote schließt. Deine Notizen bleiben, wie sie sind.", "Version {0} will be installed when you close ThixNote. Your notes stay as they are.", manifest.Version));
             }
             else
             {
-                Notify(manifest, $"Version {manifest.Version} kann installiert werden (Einstellungen › Updates).");
+                Notify(manifest, F("Version {0} kann installiert werden (Einstellungen › Updates).", "Version {0} can be installed (Settings › Updates).", manifest.Version));
             }
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or TaskCanceledException or BusinessException)
@@ -92,6 +92,6 @@ internal static class UpdateCoordinator
         }
 
         _notifiedBuild = manifest.BuildNumber;
-        MatNotification.Show("Update verfügbar", text, onClick: () => App.Instance.ShowSettings(Pages.SettingsPage.UpdatesTab));
+        MatNotification.Show(T("Update verfügbar", "Update available"), text, onClick: () => App.Instance.ShowSettings(Pages.SettingsPage.UpdatesTab));
     }
 }

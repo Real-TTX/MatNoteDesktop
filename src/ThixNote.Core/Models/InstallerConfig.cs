@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ThixNote.Core.Models;
 
 /// <summary>
@@ -38,6 +40,16 @@ public sealed record InstallerFileType
     public string Extension { get; init; } = "";
 
     public string Name { get; init; } = "";
+
+    /// <summary>The name a person reads (Explorer, the setup): <see cref="Name"/> of installer.json in German, in English chosen by the extension.</summary>
+    [JsonIgnore]
+    public string DisplayName => Extension.ToLowerInvariant() switch
+    {
+        ".md" => T(Name, "Markdown note"),
+        ".txt" => T(Name, "Text note"),
+        ".txts" => T(Name, "Encrypted note"),
+        _ => Name,
+    };
 
     public bool Default { get; init; }
 }

@@ -45,8 +45,8 @@ public static partial class FileAssociations
             var progId = ProgId(product, type.Extension);
             using (var key = Registry.CurrentUser.CreateSubKey($@"{_classesRoot}\{progId}"))
             {
-                key.SetValue("", type.Name);
-                key.SetValue("FriendlyTypeName", type.Name);
+                key.SetValue("", type.DisplayName);
+                key.SetValue("FriendlyTypeName", type.DisplayName);
             }
 
             using (var icon = Registry.CurrentUser.CreateSubKey($@"{_classesRoot}\{progId}\DefaultIcon"))

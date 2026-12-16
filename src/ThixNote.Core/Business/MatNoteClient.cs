@@ -196,7 +196,7 @@ internal sealed class MatNoteClient : IDisposable
             return;
         }
 
-        string message = $"Der Server antwortet mit {(int)response.StatusCode}.", field = null!;
+        string message = F("Der Server antwortet mit {0}.", "The server answers with {0}.", (int)response.StatusCode), field = null!;
         try
         {
             var error = await response.Content.ReadFromJsonAsync<JsonElement>(Json, ct);
@@ -206,7 +206,7 @@ internal sealed class MatNoteClient : IDisposable
                 field = error.TryGetProperty("field", out var f) ? f.GetString()! : null!;
                 if (error.TryGetProperty("error", out var code) && code.GetString() is "access_denied" or "expired_token")
                 {
-                    throw new BusinessException(code.GetString() == "access_denied" ? "Die Anmeldung wurde im Browser abgelehnt." : "Der Code ist abgelaufen – bitte erneut anmelden.", nameof(CloudSettings.ServerUrl));
+                    throw new BusinessException(code.GetString() == "access_denied" ? T("Die Anmeldung wurde im Browser abgelehnt.", "The sign-in was declined in the browser.") : T("Der Code ist abgelaufen – bitte erneut anmelden.", "The code has expired – please sign in again."), nameof(CloudSettings.ServerUrl));
                 }
             }
         }

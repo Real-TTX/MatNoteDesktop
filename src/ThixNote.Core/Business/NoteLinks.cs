@@ -109,7 +109,7 @@ public static partial class NoteLinks
         var id = relative is null || state is null ? 0 : state.Paths.FirstOrDefault(p => string.Equals(p.Value, relative, StringComparison.OrdinalIgnoreCase)).Key;
         return id > 0
             ? TokenOf(id, Path.GetFileNameWithoutExtension(path))
-            : throw new BusinessException("Diese Notiz ist noch nicht auf dem Server. Sobald sie abgeglichen ist, lässt sie sich verlinken.");
+            : throw new BusinessException(T("Diese Notiz ist noch nicht auf dem Server. Sobald sie abgeglichen ist, lässt sie sich verlinken.", "This note is not on the server yet. As soon as it is synced, you can link to it."));
     }
 
     /// <summary>
@@ -158,13 +158,13 @@ public static partial class NoteLinks
     public static string TypeText(string type) => type switch
     {
         "richtext" => "Rich Text",
-        "docx" => "Word-Dokument",
-        "xlsx" => "Excel-Tabelle",
+        "docx" => T("Word-Dokument", "Word document"),
+        "xlsx" => T("Excel-Tabelle", "Excel spreadsheet"),
         "pdf" => "PDF",
         "markdown" => "Markdown",
         "text" => "Text",
-        "protected" => "Mit Kennwort geschützt",
-        _ => "Datei",
+        "protected" => T("Mit Kennwort geschützt", "Protected with a password"),
+        _ => T("Datei", "File"),
     };
 
     /// <summary>
@@ -211,7 +211,7 @@ public static partial class NoteLinks
     public static string ForCopy(string path, string text, bool isPlainText, bool withLinkedNotes)
     {
         var expanded = withLinkedNotes ? ExpandInLibrary(path, text, isPlainText) : text;
-        return Token().Replace(expanded, m => m.Groups[1].Value.Trim() is { Length: > 0 } title ? title : "Notiz " + m.Groups[2].Value);
+        return Token().Replace(expanded, m => m.Groups[1].Value.Trim() is { Length: > 0 } title ? title : F("Notiz {0}", "Note {0}", m.Groups[2].Value));
     }
 
     private static string Expand(string text, bool isPlainText, Func<long, LinkedText?> read, HashSet<long> visited, int depth)
@@ -277,7 +277,7 @@ public static partial class NoteLinks
             return;
         }
 
-        var title = linked.Title.Trim().Length > 0 ? linked.Title.Trim().Replace('\n', ' ') : "Notiz " + id.ToString(CultureInfo.InvariantCulture);
+        var title = linked.Title.Trim().Length > 0 ? linked.Title.Trim().Replace('\n', ' ') : F("Notiz {0}", "Note {0}", id.ToString(CultureInfo.InvariantCulture));
         var body = Expand(linked.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim('\n'), linked.IsPlainText, read, visited, depth + 1).TrimEnd('\n');
         result.Append('\n');
         if (isPlainText)

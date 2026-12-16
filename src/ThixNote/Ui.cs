@@ -50,12 +50,12 @@ internal static class Ui
     public static Window? WindowOf(Control control) => TopLevel.GetTopLevel(control) as Window;
 
     /// <summary>"Strg" on Windows, "⌘" on macOS: the modifier of the app's own shortcuts, as the tooltips name it.</summary>
-    public static string CommandKey => OperatingSystem.IsMacOS() ? "⌘" : "Strg";
+    public static string CommandKey => OperatingSystem.IsMacOS() ? "⌘" : T("Strg", "Ctrl");
 
     /// <summary>A shortcut as the tooltips name it: "Strg+N" / "⌘N".</summary>
     public static string Shortcut(string key, bool shift = false) => OperatingSystem.IsMacOS()
         ? $"⌘{(shift ? "⇧" : "")}{key}"
-        : $"Strg+{(shift ? "Umschalt+" : "")}{key}";
+        : $"{T("Strg", "Ctrl")}+{(shift ? T("Umschalt", "Shift") + "+" : "")}{key}";
 
     /// <summary>Puts text into the clipboard of the window's platform.</summary>
     public static void CopyToClipboard(Visual visual, string text) => _ = TopLevel.GetTopLevel(visual)?.Clipboard?.SetTextAsync(text);
@@ -106,11 +106,21 @@ internal static class Ui
         }
     }
 
-    /// <summary>"14:28" / "Gestern, 17:56" / "12.11., 09:14" / "12.11.2025" (the list of notes).</summary>
+    /// <summary>"14:28" / "Gestern, 17:56" / "12.11., 09:14" / "12.11.2025" (the list of notes); in English in the culture in force ("2:28 PM" / "Yesterday, 5:56 PM" / "Nov 12, 9:14 AM" / "11/12/2025").</summary>
     public static string FormatTime(DateTimeOffset value)
     {
         var local = value.ToLocalTime();
         var today = AppClock.Today;
+        if (!IsGerman)
+        {
+            var culture = MatLanguage.Culture;
+            var time = local.ToString("t", culture);
+            return local.Date == today ? time
+                : local.Date == today.AddDays(-1) ? $"Yesterday, {time}"
+                : local.Year == today.Year ? $"{local.ToString("MMM d", culture)}, {time}"
+                : local.ToString("d", culture);
+        }
+
         if (local.Date == today)
         {
             return local.ToString("HH:mm");
@@ -124,10 +134,19 @@ internal static class Ui
         return local.Year == today.Year ? local.ToString("dd.MM., HH:mm") : local.ToString("dd.MM.yyyy");
     }
 
-    /// <summary>"Heute, 13:47" or "12.11.2026, 13:47".</summary>
+    /// <summary>"Heute, 13:47" or "12.11.2026, 13:47"; in English in the culture in force ("Today, 1:47 PM" or "11/12/2026, 1:47 PM").</summary>
     public static string FormatDateTime(DateTimeOffset value)
     {
         var local = value.ToLocalTime();
+        if (!IsGerman)
+        {
+            var culture = MatLanguage.Culture;
+            var time = local.ToString("t", culture);
+            return local.Date == AppClock.Today ? $"Today, {time}"
+                : local.Date == AppClock.Today.AddDays(-1) ? $"Yesterday, {time}"
+                : $"{local.ToString("d", culture)}, {time}";
+        }
+
         if (local.Date == AppClock.Today)
         {
             return $"Heute, {local:HH:mm}";

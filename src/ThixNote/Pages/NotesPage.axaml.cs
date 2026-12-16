@@ -43,14 +43,14 @@ public partial class NotesPage : UserControl
         ListPane.Width = ListWidth;
         Root.ColumnDefinitions[0].Width = GridLength.Auto;
 
-        ToolTip.SetTip(NewNoteButton, $"Neue Notiz ({Ui.Shortcut("N")})");
-        ToolTip.SetTip(ListToggle, $"Notizliste ein- und ausblenden ({Ui.Shortcut("L", shift: true)})");
-        ToolTip.SetTip(BoldButton, $"Fett ({Ui.Shortcut("B")})");
-        ToolTip.SetTip(ItalicButton, $"Kursiv ({Ui.Shortcut("I")})");
-        ToolTip.SetTip(PreviewButton, $"Vorschau / Bearbeiten ({Ui.Shortcut("E")})");
-        ToolTip.SetTip(FavoriteButton, $"Favorit ({Ui.Shortcut("D")})");
-        ToolTip.SetTip(NoteLinkButton, "Notiz verlinken ([[ im Text)");
-        ToolTip.SetTip(CopyButton, $"Kopieren ({Ui.Shortcut("C", shift: true)})");
+        ToolTip.SetTip(NewNoteButton, F("Neue Notiz ({0})", "New note ({0})", Ui.Shortcut("N")));
+        ToolTip.SetTip(ListToggle, F("Notizliste ein- und ausblenden ({0})", "Show or hide the note list ({0})", Ui.Shortcut("L", shift: true)));
+        ToolTip.SetTip(BoldButton, F("Fett ({0})", "Bold ({0})", Ui.Shortcut("B")));
+        ToolTip.SetTip(ItalicButton, F("Kursiv ({0})", "Italic ({0})", Ui.Shortcut("I")));
+        ToolTip.SetTip(PreviewButton, F("Vorschau / Bearbeiten ({0})", "Preview / Edit ({0})", Ui.Shortcut("E")));
+        ToolTip.SetTip(FavoriteButton, F("Favorit ({0})", "Favorite ({0})", Ui.Shortcut("D")));
+        ToolTip.SetTip(NoteLinkButton, T("Notiz verlinken ([[ im Text)", "Link to a note ([[ in the text)"));
+        ToolTip.SetTip(CopyButton, F("Kopieren ({0})", "Copy ({0})", Ui.Shortcut("C", shift: true)));
         RenameItem.InputGesture = new KeyGesture(Key.F2);
         SaveItem.InputGesture = Gesture(Key.S);
         OpenItem.InputGesture = Gesture(Key.O);
@@ -298,11 +298,11 @@ public partial class NotesPage : UserControl
             return;
         }
 
-        var caption = new TextBlock { Text = "Verlinkt:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0), Theme = Ui.Theme("MatText.Muted") };
+        var caption = new TextBlock { Text = T("Verlinkt:", "Linked:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0), Theme = Ui.Theme("MatText.Muted") };
         LinksPanel.Children.Add(caption);
         foreach (var link in links)
         {
-            var title = link.Title.Length > 0 ? link.Title : $"Notiz {link.Id}";
+            var title = link.Title.Length > 0 ? link.Title : F("Notiz {0}", "Note {0}", link.Id);
             var button = new Button
             {
                 Theme = Ui.Theme("MatButton.Ghost"),
@@ -311,8 +311,8 @@ public partial class NotesPage : UserControl
                 Margin = new Thickness(0, 0, 4, 0),
                 Tag = link.Id,
             };
-            ToolTip.SetTip(button, $"„{title}“ öffnen");
-            Avalonia.Automation.AutomationProperties.SetName(button, $"Verlinkte Notiz {title} öffnen");
+            ToolTip.SetTip(button, F("„{0}“ öffnen", "Open “{0}”", title));
+            Avalonia.Automation.AutomationProperties.SetName(button, F("Verlinkte Notiz {0} öffnen", "Open linked note {0}", title));
             var id = link.Id;
             button.Click += (_, _) => ViewModel.OpenLink(id);
             LinksPanel.Children.Add(button);

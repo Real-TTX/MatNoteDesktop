@@ -33,7 +33,7 @@ public partial class MainWindow : MatWindow
     /// <summary>Below this width of the window ThixNote is always a small editor like Notepad.</summary>
     public const double CompactWidth = MatNav.NarrowWindow;
 
-    private static readonly FilePickerFileType NoteFileType = new("Notizen") { Patterns = ["*.md", "*.txt", "*.txts"] };
+    private static FilePickerFileType NoteFileType => new(T("Notizen", "Notes")) { Patterns = ["*.md", "*.txt", "*.txts"] };
 
     private readonly Lazy<SettingsPage> _settings;
     private readonly Lazy<AboutPage> _about = new(() => new AboutPage());
@@ -43,8 +43,8 @@ public partial class MainWindow : MatWindow
     private readonly MatNavItem _navFavorites;
     private readonly MatNavItem _navSettings;
     private readonly List<MatNavItem> _navFolders = [];
-    private readonly IconLabel _newFolderLabel = new() { Icon = "plus", Text = "Neuer Ordner …" };
-    private readonly IconLabel _notesFolderLabel = new() { Icon = "folder-open", Text = "Notizordner öffnen" };
+    private readonly IconLabel _newFolderLabel = new() { Icon = "plus", Text = T("Neuer Ordner …", "New folder …") };
+    private readonly IconLabel _notesFolderLabel = new() { Icon = "folder-open", Text = T("Notizordner öffnen", "Open notes folder") };
     private readonly TextBlock _cloudText = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170 };
     private readonly MatIcon _cloudIcon = new() { Icon = "cloud", Size = 16 };
     private readonly Avalonia.Controls.Shapes.Ellipse _cloudDot = new() { Width = 8, Height = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -2, -1) };
@@ -76,11 +76,11 @@ public partial class MainWindow : MatWindow
         TitleBar.WordMark = Ui.WordMark();
 
         // The menu: the views, the folders, Settings below the line, the version at the foot (= About), folded or open as last time.
-        _navAll = new MatNavItem("file-text", "Alle Notizen", Ui.Shortcut("1")) { IsCurrent = true };
-        _navFavorites = new MatNavItem("star", "Favoriten", Ui.Shortcut("2"));
-        _navSettings = new MatNavItem("settings", "Einstellungen", Ui.Shortcut(","));
-        _navShared = new MatNavItem("users", "Geteilt", Ui.Shortcut("3")) { IsVisible = false };
-        AutomationProperties.SetName(_navShared, "Geteilt");
+        _navAll = new MatNavItem("file-text", T("Alle Notizen", "All notes"), Ui.Shortcut("1")) { IsCurrent = true };
+        _navFavorites = new MatNavItem("star", T("Favoriten", "Favorites"), Ui.Shortcut("2"));
+        _navSettings = new MatNavItem("settings", T("Einstellungen", "Settings"), Ui.Shortcut(","));
+        _navShared = new MatNavItem("users", T("Geteilt", "Shared"), Ui.Shortcut("3")) { IsVisible = false };
+        AutomationProperties.SetName(_navShared, T("Geteilt", "Shared"));
         Sidebar.Items.AddRange([_navAll, _navFavorites, _navShared]);
         Sidebar.Settings = _navSettings;
         Sidebar.Version = AppInfo.Version;
@@ -298,7 +298,7 @@ public partial class MainWindow : MatWindow
         }
         catch (BusinessException exception)
         {
-            await ConfirmDialog.ShowMessageAsync(this, "Freigeben", exception.Message);
+            await ConfirmDialog.ShowMessageAsync(this, T("Freigeben", "Share"), exception.Message);
             return;
         }
 
@@ -397,7 +397,7 @@ public partial class MainWindow : MatWindow
         {
             var path = Path.Combine(notes.NotesFolder, folder);
             var item = new MatNavItem("folder", folder) { Tag = path };
-            AutomationProperties.SetName(item, $"Ordner {folder}");
+            AutomationProperties.SetName(item, F("Ordner {0}", "Folder {0}", folder));
             _navFolders.Add(item);
         }
 
@@ -424,10 +424,10 @@ public partial class MainWindow : MatWindow
         var notes = Notes.ViewModel;
         var newFolder = new Button { Content = _newFolderLabel, Theme = Ui.Theme("MatButton.Ghost"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Command = notes.CreateFolderCommand };
         var openFolder = _openFolderButton = new Button { Content = _notesFolderLabel, Theme = Ui.Theme("MatButton.Ghost"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Command = notes.OpenNotesFolderCommand };
-        ToolTip.SetTip(newFolder, "Neuer Ordner");
-        ToolTip.SetTip(openFolder, $"Notizordner öffnen ({notes.NotesFolder})");
-        AutomationProperties.SetName(newFolder, "Neuer Ordner");
-        AutomationProperties.SetName(openFolder, "Notizordner öffnen");
+        ToolTip.SetTip(newFolder, T("Neuer Ordner", "New folder"));
+        ToolTip.SetTip(openFolder, F("Notizordner öffnen ({0})", "Open notes folder ({0})", notes.NotesFolder));
+        AutomationProperties.SetName(newFolder, T("Neuer Ordner", "New folder"));
+        AutomationProperties.SetName(openFolder, T("Notizordner öffnen", "Open notes folder"));
 
         _cloudButton = new Button
         {
@@ -460,12 +460,12 @@ public partial class MainWindow : MatWindow
         _cloudButton.IsVisible = !AccessPolicy.IsCloudDisabled;
         (_cloudText.Text, var dot) = status.State switch
         {
-            CloudState.Online => ($"Synchronisiert · {(server ? LibraryWords.Host(cloud.ServerUrl) : cloud.UserName)}", "Mat.Success"),
-            CloudState.Syncing => ("Synchronisiere …", "Mat.Accent"),
-            CloudState.Connecting => ("Verbinde …", "Mat.Accent"),
-            CloudState.Offline => (server ? "Server nicht erreichbar" : "MatCloud nicht erreichbar", "Mat.Warning"),
-            CloudState.SignedOut => ("Abgemeldet – neu verbinden", "Mat.Danger"),
-            _ => cloud.IsConnected ? (server ? "Server verbunden" : "MatCloud verbunden", "Mat.Success") : ("Verbinden", (string?)null),
+            CloudState.Online => (F("Synchronisiert · {0}", "Synced · {0}", server ? LibraryWords.Host(cloud.ServerUrl) : cloud.UserName), "Mat.Success"),
+            CloudState.Syncing => (T("Synchronisiere …", "Syncing …"), "Mat.Accent"),
+            CloudState.Connecting => (T("Verbinde …", "Connecting …"), "Mat.Accent"),
+            CloudState.Offline => (server ? T("Server nicht erreichbar", "Server not reachable") : T("MatCloud nicht erreichbar", "MatCloud not reachable"), "Mat.Warning"),
+            CloudState.SignedOut => (T("Abgemeldet – neu verbinden", "Signed out – connect again"), "Mat.Danger"),
+            _ => cloud.IsConnected ? (server ? T("Server verbunden", "Server connected") : T("MatCloud verbunden", "MatCloud connected"), "Mat.Success") : (T("Verbinden", "Connect"), (string?)null),
         };
         _cloudIcon.Icon = cloud.IsConnected && server ? "server" : "cloud";
         _cloudDot.IsVisible = dot is not null;
@@ -474,7 +474,7 @@ public partial class MainWindow : MatWindow
             _cloudDot.Use(Avalonia.Controls.Shapes.Shape.FillProperty, dot);
         }
 
-        var tip = status.LastSync is { } last ? $"{status.Message} (zuletzt {Ui.FormatDateTime(last)})" : status.Message;
+        var tip = status.LastSync is { } last ? F("{0} (zuletzt {1})", "{0} (last synced {1})", status.Message, Ui.FormatDateTime(last)) : status.Message;
         ToolTip.SetTip(_cloudButton, Sidebar.IsFolded ? $"{_cloudText.Text}\n{tip}" : tip);
         AutomationProperties.SetName(_cloudButton, _cloudText.Text);
     }
@@ -499,11 +499,11 @@ public partial class MainWindow : MatWindow
         _libraryButton.IsVisible = libraries.Count > 1;
         _libraryIcon.Icon = LibraryWords.Icon(active);
         _libraryText.Text = active.Name;
-        ToolTip.SetTip(_libraryButton, $"{active.Name} · {LibraryWords.Where(active)}\nBibliothek wechseln");
-        AutomationProperties.SetName(_libraryButton, $"Bibliothek {active.Name} – wechseln");
+        ToolTip.SetTip(_libraryButton, F("{0} · {1}\nBibliothek wechseln", "{0} · {1}\nSwitch library", active.Name, LibraryWords.Where(active)));
+        AutomationProperties.SetName(_libraryButton, F("Bibliothek {0} – wechseln", "Library {0} – switch", active.Name));
         if (_openFolderButton is not null)
         {
-            ToolTip.SetTip(_openFolderButton, $"Notizordner öffnen ({Notes.ViewModel.NotesFolder})");
+            ToolTip.SetTip(_openFolderButton, F("Notizordner öffnen ({0})", "Open notes folder ({0})", Notes.ViewModel.NotesFolder));
         }
 
         // sharing: a library on a MatNote server, connected
@@ -539,7 +539,7 @@ public partial class MainWindow : MatWindow
         }
 
         menu.Items.Add(new Separator());
-        var manage = new MenuItem { Header = "Verbindungen …", Icon = new MatIcon { Icon = "settings", Size = 16 } };
+        var manage = new MenuItem { Header = T("Verbindungen …", "Connections …"), Icon = new MatIcon { Icon = "settings", Size = 16 } };
         manage.Click += (_, _) => ShowSettings(SettingsPage.ConnectionsTab);
         menu.Items.Add(manage);
         menu.ShowAt(_libraryButton);
@@ -714,7 +714,7 @@ public partial class MainWindow : MatWindow
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Notiz exportieren",
+            Title = T("Notiz exportieren", "Export note"),
             SuggestedFileName = suggestedName,
             DefaultExtension = extension.TrimStart('.'),
         });
@@ -725,7 +725,7 @@ public partial class MainWindow : MatWindow
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Notiz öffnen",
+            Title = T("Notiz öffnen", "Open note"),
             AllowMultiple = true,
             FileTypeFilter = [NoteFileType, FilePickerFileTypes.All],
         });

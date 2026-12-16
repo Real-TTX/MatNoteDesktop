@@ -26,13 +26,13 @@ public sealed class TextInputDialog : MatWindow
         var input = new TextBox { Text = initial, Margin = new Thickness(0, 6, 0, 22) };
         AutomationProperties.SetName(input, label);
 
-        var confirm = new Button { Content = new IconLabel { Icon = "check", Text = "Übernehmen" }, IsDefault = true, Theme = Ui.Theme("MatButton.Primary") };
+        var confirm = new Button { Content = new IconLabel { Icon = "check", Text = T("Übernehmen", "Apply") }, IsDefault = true, Theme = Ui.Theme("MatButton.Primary") };
         confirm.Click += (_, _) =>
         {
             _result = input.Text;
             Close();
         };
-        var cancel = new Button { Content = new IconLabel { Icon = "x", Text = "Abbrechen" }, IsCancel = true };
+        var cancel = new Button { Content = new IconLabel { Icon = "x", Text = T("Abbrechen", "Cancel") }, IsCancel = true };
         cancel.Click += (_, _) => Close();
 
         var heading = new TextBlock { Text = title, FontSize = MatTokens.Type.FsLg, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 14) };

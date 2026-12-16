@@ -133,9 +133,9 @@ internal static class Snapshot
                 IsListHidden = false,
                 EditorZoom = 100,
                 WordWrap = true,
-                // the setting Language is the one the pictures are drawn in (the row shows it chosen, without "Restart now")
-                Language = MatDesktop.MatLanguage.Setting,
             });
+            // the setting Language is the one the pictures are drawn in (the row shows it chosen, without "Restart now")
+            SettingsService.Update(settings => settings with { Language = MatDesktop.MatLanguage.Setting });
 
             foreach (var theme in Themes)
             {
@@ -181,10 +181,10 @@ internal static class Snapshot
                 return;
             }
 
-            run.Progress.Report(new MatSetupReport($"Installiere ThixNote nach {ProgramFolder}", MatSetupStepState.Done));
-            run.Progress.Report(new MatSetupReport("Programmdatei kopiert", MatSetupStepState.Done));
-            run.Progress.Report(new MatSetupReport("Startmenü-Eintrag angelegt", MatSetupStepState.Done));
-            run.Progress.Report(new MatSetupReport("Öffnen mit ThixNote: .md, .txts", MatSetupStepState.Running, 65));
+            run.Progress.Report(new MatSetupReport(F("Installiere ThixNote nach {0}", "Installing ThixNote to {0}", ProgramFolder), MatSetupStepState.Done));
+            run.Progress.Report(new MatSetupReport(T("Programmdatei kopiert", "Program file copied"), MatSetupStepState.Done));
+            run.Progress.Report(new MatSetupReport(T("Startmenü-Eintrag angelegt", "Start menu entry created"), MatSetupStepState.Done));
+            run.Progress.Report(new MatSetupReport(T("Öffnen mit ThixNote: .md, .txts", "Open with ThixNote: .md, .txts"), MatSetupStepState.Running, 65));
             await hold.Task;
         });
         window.Show();
@@ -247,7 +247,7 @@ internal static class Snapshot
         Settle(window);
 
         _ = PasswordDialogSnapshot(window, folder, theme, report);
-        _ = TextInputDialog.AskAsync(window, "Notiz umbenennen", "Titel", notes.ActiveDocument!.Title);
+        _ = TextInputDialog.AskAsync(window, T("Notiz umbenennen", "Rename note"), T("Titel", "Title"), notes.ActiveDocument!.Title);
         Settle(window);
         var rename = window.OwnedWindows.OfType<TextInputDialog>().Single();
         Settle(rename);
@@ -281,7 +281,9 @@ internal static class Snapshot
 
     private static void RenderToast(string folder, string theme, SnapshotReport report)
     {
-        var toast = MatNotification.Show("Update verfügbar", "Version 1.1.2 wird installiert, wenn du ThixNote schließt. Deine Notizen bleiben, wie sie sind.");
+        var toast = MatNotification.Show(
+            T("Update verfügbar", "Update available"),
+            T("Version 1.1.2 wird installiert, wenn du ThixNote schließt. Deine Notizen bleiben, wie sie sind.", "Version 1.1.2 will be installed when you close ThixNote. Your notes stay as they are."));
         Settle(toast);
         Save(toast, folder, $"toast-{theme}.png", report);
         toast.Close();
@@ -302,9 +304,13 @@ internal static class Snapshot
         topLevel.UpdateLayout();
     }
 
+    /// <summary>The English check of the tests (LanguageTests): sees every window right before its picture is taken.</summary>
+    internal static Action<TopLevel, string>? InspectForTests { get; set; }
+
     private static void Save(TopLevel topLevel, string folder, string name, SnapshotReport report)
     {
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        InspectForTests?.Invoke(topLevel, name);
         var frame = topLevel.CaptureRenderedFrame() ?? throw new InvalidOperationException($"{name}: no frame was rendered");
         frame.Save(Path.Combine(folder, name));
         report.Written.Add(name);
@@ -322,15 +328,15 @@ internal static class Snapshot
             ActiveLibraryId = LibraryService.MainId,
             Libraries =
             [
-                new LibrarySettings { Id = LibraryService.MainId, Name = "Notizen" },
+                new LibrarySettings { Id = LibraryService.MainId, Name = T("Notizen", "Notes") },
                 new LibrarySettings
                 {
-                    Id = "work", Name = "Arbeit", NotesFolder = NotesFolder + " Arbeit",
+                    Id = "work", Name = T("Arbeit", "Work"), NotesFolder = NotesFolder + T(" Arbeit", " Work"),
                     Cloud = new CloudSettings { ServerUrl = "https://notes.firma.example", UserName = "12", DisplayName = "Anna Berger", DeviceName = MachineName, DeviceId = 1, Kind = CloudKind.MatNote },
                 },
                 new LibrarySettings
                 {
-                    Id = "home", Name = "Privat", NotesFolder = NotesFolder + " Privat",
+                    Id = "home", Name = T("Privat", "Personal"), NotesFolder = NotesFolder + T(" Privat", " Personal"),
                     Cloud = new CloudSettings { ServerUrl = CloudUrl, UserName = "anna", DisplayName = "Anna Berger", DeviceName = MachineName, DeviceId = 7 },
                 },
             ],
@@ -349,7 +355,7 @@ internal static class Snapshot
         settings.ShowLinkCodeForSnapshot(null);
 
         SettingsService.UpdateCloud(_ => new CloudSettings { ServerUrl = ServerUrl, UserName = "3", DisplayName = "Anna Berger", DeviceName = MachineName, DeviceId = 1, Kind = CloudKind.MatNote });
-        SyncService.ShowStatusForSnapshot(new SyncStatus(CloudState.Online, "Synchronisiert", Moment.AddMinutes(-1)));
+        SyncService.ShowStatusForSnapshot(new SyncStatus(CloudState.Online, T("Synchronisiert", "Synced"), Moment.AddMinutes(-1)));
         Settle(window);
         Save(window, folder, $"main-settings-connections-{theme}.png", report);
         RenderSharing(window, folder, theme, report);
@@ -368,21 +374,25 @@ internal static class Snapshot
     private static void RenderSharing(MainWindow window, string folder, string theme, SnapshotReport report)
     {
         window.RefreshLibrary();
+        var pie = T("Apfelkuchen", "Apple pie");
         var withMe = new SharedWithMe(
-            [new SharedFolder(41, null, "Rezepte", "Bea Brandt", CanEdit: true)],
+            [new SharedFolder(41, null, T("Rezepte", "Recipes"), "Bea Brandt", CanEdit: true)],
             [
-                new SharedNote(51, 41, "Apfelkuchen", "markdown", "Bea Brandt", CanEdit: true),
-                new SharedNote(52, 41, "Linsensuppe", "markdown", "Bea Brandt", CanEdit: true),
-                new SharedNote(53, null, "Teamregeln", "markdown", "Carl Weber", CanEdit: false),
+                new SharedNote(51, 41, pie, "markdown", "Bea Brandt", CanEdit: true),
+                new SharedNote(52, 41, T("Linsensuppe", "Lentil soup"), "markdown", "Bea Brandt", CanEdit: true),
+                new SharedNote(53, null, T("Teamregeln", "Team rules"), "markdown", "Carl Weber", CanEdit: false),
                 new SharedNote(54, null, "Budget 2027", "richtext", "Carl Weber", CanEdit: false),
             ]);
-        var open = new SharedNoteText(51, "Apfelkuchen", "markdown",
-            "# Apfelkuchen\n\n## Zutaten\n\n- 200 g Mehl\n- 100 g Butter\n- 80 g Zucker\n- 4 Äpfel\n- 1 TL Zimt\n\n## Zubereitung\n\n1. Teig kneten und 30 Minuten kühlen.\n2. Äpfel schälen und in Spalten schneiden.\n3. Bei 180 °C etwa 45 Minuten backen.",
+        var open = new SharedNoteText(51, pie, "markdown",
+            T("# Apfelkuchen\n\n## Zutaten\n\n- 200 g Mehl\n- 100 g Butter\n- 80 g Zucker\n- 4 Äpfel\n- 1 TL Zimt\n\n## Zubereitung\n\n1. Teig kneten und 30 Minuten kühlen.\n2. Äpfel schälen und in Spalten schneiden.\n3. Bei 180 °C etwa 45 Minuten backen.",
+                "# Apple pie\n\n## Ingredients\n\n- 200 g flour\n- 100 g butter\n- 80 g sugar\n- 4 apples\n- 1 tsp cinnamon\n\n## Preparation\n\n1. Knead the dough and chill it for 30 minutes.\n2. Peel the apples and cut them into wedges.\n3. Bake at 180 °C for about 45 minutes."),
             "1", CanEdit: true);
-        var bea = new NoteShare(61, false, 11, null, "bea", "Bea Brandt", CanEdit: true, null, false, false, null, null, 0, "Projektplan Q1", NotesFolder + @"\Projektplan Q1.md");
+        var plan = T("Projektplan Q1", "Project plan Q1");
+        var work = T("Arbeit", "Work");
+        var bea = new NoteShare(61, false, 11, null, "bea", "Bea Brandt", CanEdit: true, null, false, false, null, null, 0, plan, NotesFolder + @"\" + plan + ".md");
         var team = new NoteShare(62, true, 11, null, null, null, CanEdit: false, new DateOnly(2026, 12, 23), HasPassword: true, AllowDownload: true, "Team",
-            "https://notes.example.com/s/7f3k-q9wd", 3, "Projektplan Q1", NotesFolder + @"\Projektplan Q1.md");
-        var carl = new NoteShare(63, false, null, 21, "carl", "Carl Weber", CanEdit: false, null, false, false, null, null, 0, "Arbeit", NotesFolder + @"\Arbeit");
+            "https://notes.example.com/s/7f3k-q9wd", 3, plan, NotesFolder + @"\" + plan + ".md");
+        var carl = new NoteShare(63, false, null, 21, "carl", "Carl Weber", CanEdit: false, null, false, false, null, null, 0, work, NotesFolder + @"\" + work);
         var shared = window.ShowSharedForSnapshot();
         shared.ShowTab(Pages.SharedPage.WithMeTab);
         shared.ShowForSnapshot(withMe, open, [team, carl, bea]);
@@ -393,7 +403,7 @@ internal static class Snapshot
         Save(window, folder, $"main-shared-mine-{theme}.png", report);
         shared.ShowTab(Pages.SharedPage.WithMeTab);
 
-        var dialog = ShareDialog.ForSnapshot(new ShareTarget(11, null, "Projektplan Q1"), [team, bea]);
+        var dialog = ShareDialog.ForSnapshot(new ShareTarget(11, null, plan), [team, bea]);
         _ = dialog.ShowDialog(window);
         Settle(dialog);
         Save(dialog, folder, $"dialog-share-{theme}.png", report);
@@ -409,12 +419,20 @@ internal static class Snapshot
     private static void RenderLinks(MainWindow window, string folder, string theme, SnapshotReport report)
     {
         var notesFolder = SettingsService.NotesFolder;
-        const string Text = "# Code-Review\n\n[Rolle Reviewer](note:101) – antworte im [Stil knapp](note:102).\n\nPrüfe diesen Code in {{sprache|C#}} auf Fehler, Lesbarkeit und Tests:\n\n{{code}}";
+        // the snippets and the prompt (titles = file names, the links name them) in the language of the pictures
+        var role = T("Rolle Reviewer", "Reviewer role");
+        var style = T("Stil knapp", "Terse style");
+        var review = T("Code-Review", "Code review");
+        var prompt = T(
+            "# Code-Review\n\n[Rolle Reviewer](note:101) – antworte im [Stil knapp](note:102).\n\nPrüfe diesen Code in {{sprache|C#}} auf Fehler, Lesbarkeit und Tests:\n\n{{code}}",
+            "# Code review\n\n[Reviewer role](note:101) – reply in [Terse style](note:102).\n\nCheck this code in {{language|C#}} for bugs, readability and tests:\n\n{{code}}");
         var created = new[]
         {
-            NoteLibrary.CreateNote(notesFolder, "Rolle Reviewer", "Du bist ein strenger, freundlicher Reviewer. Jeder Hinweis hat einen Grund und einen Vorschlag."),
-            NoteLibrary.CreateNote(notesFolder, "Stil knapp", "- kurze Sätze\n- keine Floskeln\n- Beispiele statt Theorie"),
-            NoteLibrary.CreateNote(notesFolder, "Code-Review", Text),
+            NoteLibrary.CreateNote(notesFolder, role, T(
+                "Du bist ein strenger, freundlicher Reviewer. Jeder Hinweis hat einen Grund und einen Vorschlag.",
+                "You are a strict, friendly reviewer. Every remark has a reason and a suggestion.")),
+            NoteLibrary.CreateNote(notesFolder, style, T("- kurze Sätze\n- keine Floskeln\n- Beispiele statt Theorie", "- short sentences\n- no filler\n- examples instead of theory")),
+            NoteLibrary.CreateNote(notesFolder, review, prompt),
         };
         var now = AppClock.Now.LocalDateTime;
         for (var i = 0; i < created.Length; i++)
@@ -426,8 +444,8 @@ internal static class Snapshot
         var state = new MatNoteState
         {
             Account = SyncService.AccountKeyOf(SettingsService.Get().Cloud),
-            Paths = { [101] = "Rolle Reviewer.md", [102] = "Stil knapp.md", [103] = "Code-Review.md" },
-            Others = { [104] = new MatNoteState.OtherEntry("Angebot Müller", "docx", null, revision) },
+            Paths = { [101] = role + ".md", [102] = style + ".md", [103] = review + ".md" },
+            Others = { [104] = new MatNoteState.OtherEntry(T("Angebot Müller", "Proposal Müller"), "docx", null, revision) },
             OthersKnown = true,
         };
         state.Save(LibraryService.TransportStateFile);
@@ -455,7 +473,7 @@ internal static class Snapshot
             pick.Close();
             Settle(window);
 
-            var parameters = ParametersDialog.Create(NoteParameters.Find(Text));
+            var parameters = ParametersDialog.Create(NoteParameters.Find(prompt));
             _ = parameters.ShowDialog(window);
             Settle(parameters);
             Save(parameters, folder, $"dialog-parameters-{theme}.png", report);

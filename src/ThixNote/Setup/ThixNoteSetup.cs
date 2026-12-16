@@ -44,7 +44,7 @@ internal static class ThixNoteSetup
                                                   or System.Runtime.InteropServices.COMException or System.Security.SecurityException)
             {
                 Log.Error(isUninstall ? "Uninstall failed" : "Setup failed", exception);
-                throw new InvalidOperationException($"{exception.Message}\n\nDetails stehen im Protokoll ({AppPaths.LogDirectory}).", exception);
+                throw new InvalidOperationException(F("{0}\n\nDetails stehen im Protokoll ({1}).", "{0}\n\nThe details are in the log ({1}).", exception.Message, AppPaths.LogDirectory), exception);
             }
         });
 
@@ -73,35 +73,40 @@ internal static class ThixNoteSetup
         {
             MatSetupMode.Uninstall =>
             [
-                MatSetupStep.Uninstall("Programm, Startmenü-Eintrag, Desktop-Verknüpfung und Dateitypen werden entfernt. Deine Notizen bleiben in jedem Fall erhalten."),
+                MatSetupStep.Uninstall(T(
+                    "Programm, Startmenü-Eintrag, Desktop-Verknüpfung und Dateitypen werden entfernt. Deine Notizen bleiben in jedem Fall erhalten.",
+                    "The program, the Start menu entry, the desktop shortcut and the file types are removed. Your notes are kept in any case.")),
             ],
             MatSetupMode.Update =>
             [
-                MatSetupStep.Welcome(string.Empty, Note("Ein laufendes ThixNote speichert seine Notizen und wird beendet. Deine Notizen und Einstellungen bleiben erhalten.")),
+                MatSetupStep.Welcome(string.Empty, Note(T("Ein laufendes ThixNote speichert seine Notizen und wird beendet. Deine Notizen und Einstellungen bleiben erhalten.", "A running ThixNote saves its notes and quits. Your notes and settings are kept."))),
             ],
             _ =>
             [
                 // SETUP-03: for the user, without administrator rights, and where to. The folder on a line of its own: wrapped
                 // inside a sentence the path breaks after "C:".
                 MatSetupStep.Welcome(
-                    "ThixNote ist eine einfache Notiz-App: Jede Notiz ist eine normale Datei – Markdown, Text oder mit Kennwort verschlüsselt – mit Tabs wie in einem Editor.",
-                    Note($"Wird für dein Benutzerkonto installiert – ohne Administratorrechte – nach\n{programFolder}")),
+                    T("ThixNote ist eine einfache Notiz-App: Jede Notiz ist eine normale Datei – Markdown, Text oder mit Kennwort verschlüsselt – mit Tabs wie in einem Editor.",
+                        "ThixNote is a simple note app: every note is an ordinary file – Markdown, text or encrypted with a password – with tabs as in an editor."),
+                    Note(F("Wird für dein Benutzerkonto installiert – ohne Administratorrechte – nach\n{0}", "Installed for your user account – without administrator rights – to\n{0}", programFolder))),
                 MatSetupStep.WithOptions(null, [.. Options()]),
             ],
         };
 
         var finish = isUninstall
             ? MatSetupStep.Finish(UninstalledText(deleteData: false), offersStart: false)
-            : MatSetupStep.Finish($"ThixNote {AppInfo.Version} ist installiert. Du findest es im Startmenü; ein Doppelklick auf eine Notiz öffnet sie in ThixNote.");
+            : MatSetupStep.Finish(F(
+                "ThixNote {0} ist installiert. Du findest es im Startmenü; ein Doppelklick auf eine Notiz öffnet sie in ThixNote.",
+                "ThixNote {0} is installed. You find it in the Start menu; a double click on a note opens it in ThixNote.", AppInfo.Version));
         var version = isUninstall ? installedVersion ?? AppInfo.Version : AppInfo.Version;
         return new MatSetupWindow(new MatSetup(AppInfo.ProductName, version, AppInfo.Channel, mode, steps, work)
         {
             Logo = Ui.Logo,
             WordMark = Ui.WordMark(MatTokens.Type.Fs2xl),
-            InstalledVersion = installedVersion ?? "eine ältere Version",
+            InstalledVersion = installedVersion ?? T("eine ältere Version", "an older version"),
             Finish = finish,
-            DeleteDataText = "Auch meine Einstellungen löschen",
-            DeleteDataDescription = "Einstellungen und Protokolle auf diesem Computer. Deine Notizen bleiben in jedem Fall erhalten.",
+            DeleteDataText = T("Auch meine Einstellungen löschen", "Also delete my settings"),
+            DeleteDataDescription = T("Einstellungen und Protokolle auf diesem Computer. Deine Notizen bleiben in jedem Fall erhalten.", "Settings and logs on this computer. Your notes are kept in any case."),
         });
     }
 
@@ -115,14 +120,14 @@ internal static class ThixNoteSetup
         var first = true;
         foreach (var type in config.FileTypes)
         {
-            var description = first ? "Sonst steht ThixNote für diese Dateien unter „Öffnen mit“" : null;
-            yield return new MatSetupOption(FileTypeKey + type.Extension, $"{type.Name} ({type.Extension}) mit ThixNote öffnen", description, type.Default);
+            var description = first ? T("Sonst steht ThixNote für diese Dateien unter „Öffnen mit“", "Otherwise ThixNote is listed for these files under “Open with”") : null;
+            yield return new MatSetupOption(FileTypeKey + type.Extension, F("{0} ({1}) mit ThixNote öffnen", "Open {0} ({1}) with ThixNote", type.DisplayName, type.Extension), description, type.Default);
             first = false;
         }
 
         if (config.Autostart is { } autostart)
         {
-            yield return MatSetupOption.Autostart("ThixNote startet mit deiner Anmeldung – mit „Anwendung ins Tray minimieren“ ohne Fenster") with { IsOn = autostart.Default };
+            yield return MatSetupOption.Autostart(T("ThixNote startet mit deiner Anmeldung – mit „Anwendung ins Tray minimieren“ ohne Fenster", "ThixNote starts when you sign in – with “Minimize to tray” without a window")) with { IsOn = autostart.Default };
         }
 
         if (config.MinimizeToTray is { } tray)
@@ -132,12 +137,12 @@ internal static class ThixNoteSetup
 
         if (config.DesktopShortcut is { } shortcut)
         {
-            yield return MatSetupOption.DesktopShortcut("Ein Startmenü-Eintrag wird immer angelegt") with { IsOn = shortcut.Default };
+            yield return MatSetupOption.DesktopShortcut(T("Ein Startmenü-Eintrag wird immer angelegt", "A Start menu entry is always created")) with { IsOn = shortcut.Default };
         }
 
         if (config.AutomaticUpdates is { } updates)
         {
-            yield return MatSetupOption.AutomaticUpdates("Neue Versionen werden installiert, wenn du ThixNote schließt") with { IsOn = updates.Default };
+            yield return MatSetupOption.AutomaticUpdates(T("Neue Versionen werden installiert, wenn du ThixNote schließt", "New versions are installed when you close ThixNote")) with { IsOn = updates.Default };
         }
     }
 
@@ -160,5 +165,7 @@ internal static class ThixNoteSetup
     }
 
     private static string UninstalledText(bool deleteData) =>
-        deleteData ? "Programm und Einstellungen wurden entfernt. Deine Notizen sind noch da." : "Das Programm wurde entfernt. Deine Notizen und Einstellungen bleiben erhalten.";
+        deleteData
+            ? T("Programm und Einstellungen wurden entfernt. Deine Notizen sind noch da.", "The program and the settings were removed. Your notes are still there.")
+            : T("Das Programm wurde entfernt. Deine Notizen und Einstellungen bleiben erhalten.", "The program was removed. Your notes and settings are kept.");
 }

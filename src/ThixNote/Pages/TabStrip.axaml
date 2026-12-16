@@ -10,12 +10,12 @@
   -->
   <DockPanel HorizontalAlignment="Left" LastChildFill="True">
     <Button DockPanel.Dock="Right" x:Name="NewTabButton" Theme="{StaticResource MatButton.Icon}" Margin="4,0,0,0" VerticalAlignment="Center"
-            Command="{Binding NewNoteCommand}" AutomationProperties.Name="Neue Notiz">
+            Command="{Binding NewNoteCommand}" AutomationProperties.Name="{mat:T Neue Notiz, New note}">
       <mat:MatIcon Icon="plus" Size="16" />
     </Button>
     <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
       <ListBox x:Name="Tabs" Classes="tabs" ItemsSource="{Binding Documents}" SelectedItem="{Binding ActiveDocument}"
-               AutomationProperties.Name="Offene Notizen">
+               AutomationProperties.Name="{mat:T Offene Notizen, Open notes}">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
             <StackPanel Orientation="Horizontal" />
@@ -27,10 +27,10 @@
               <mat:MatIcon Icon="lock" Size="14" IsVisible="{Binding IsEncrypted}" Foreground="{DynamicResource Mat.AccentText}" VerticalAlignment="Center" />
               <TextBlock Text="{Binding TabTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="180" />
               <Ellipse Width="7" Height="7" Fill="{DynamicResource Mat.Accent}" VerticalAlignment="Center" IsVisible="{Binding IsDirty}"
-                       ToolTip.Tip="Nicht gespeichert" />
+                       ToolTip.Tip="{mat:T Nicht gespeichert, Not saved}" />
               <Button Classes="tabclose" Theme="{StaticResource MatButton.Ghost}" VerticalAlignment="Center"
                       Command="{Binding $parent[UserControl].DataContext.CloseDocumentCommand}" CommandParameter="{Binding}"
-                      ToolTip.Tip="Schließen (Strg+W)" AutomationProperties.Name="Tab schließen">
+                      ToolTip.Tip="{mat:T 'Schließen (Strg+W)', 'Close (Ctrl+W)'}" AutomationProperties.Name="{mat:T Tab schließen, Close tab}">
                 <mat:MatIcon Icon="x" Size="12" />
               </Button>
             </StackPanel>

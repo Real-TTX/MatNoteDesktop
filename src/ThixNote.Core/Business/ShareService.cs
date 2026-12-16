@@ -27,7 +27,7 @@ public sealed record SharedWithMe(IReadOnlyList<SharedFolder> Folders, IReadOnly
 public sealed record SharedNoteText(long Id, string Title, string Type, string Text, string Revision, bool CanEdit);
 
 /// <summary>Somebody changed the shared note meanwhile: the save was refused, <see cref="Current"/> is the note as it is now.</summary>
-public sealed class SharedNoteChangedException(SharedNoteText current) : Exception("Die Notiz wurde inzwischen geändert.")
+public sealed class SharedNoteChangedException(SharedNoteText current) : Exception(T("Die Notiz wurde inzwischen geändert.", "The note was changed in the meantime."))
 {
     public SharedNoteText Current { get; } = current;
 }
@@ -49,7 +49,7 @@ public sealed record NoteShare(
 {
     /// <summary>Whom or what it is for, in a word: the person's display name and sign-in name, or the link's label.</summary>
     public string Who => IsLink
-        ? Label is { Length: > 0 } label ? $"Link „{label}“" : "Link"
+        ? Label is { Length: > 0 } label ? F("Link „{0}“", "Link “{0}”", label) : "Link"
         : Name is { Length: > 0 } name && !string.Equals(name, UserName, StringComparison.Ordinal) ? $"{name} ({UserName})" : UserName ?? Name ?? string.Empty;
 }
 
@@ -117,7 +117,7 @@ public static class ShareService
     {
         if (!note.OpensHere)
         {
-            throw new BusinessException("Diese Notiz öffnet sich im Browser.");
+            throw new BusinessException(T("Diese Notiz öffnet sich im Browser.", "This note opens in the browser."));
         }
 
         var current = await CallAsync(client => client.GetNoteAsync(note.Id, cancellationToken), cancellationToken);
@@ -132,7 +132,7 @@ public static class ShareService
     {
         if (!note.CanEdit)
         {
-            throw new BusinessException("Diese Notiz ist nur zum Lesen freigegeben.");
+            throw new BusinessException(T("Diese Notiz ist nur zum Lesen freigegeben.", "This note is shared read-only."));
         }
 
         try
@@ -160,7 +160,7 @@ public static class ShareService
         var relative = Path.GetRelativePath(notesFolder, path).Replace('\\', '/');
         if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) || relative == ".")
         {
-            throw new BusinessException(isFolder ? "Nur Ordner dieser Bibliothek lassen sich freigeben." : "Nur Notizen dieser Bibliothek lassen sich freigeben.");
+            throw new BusinessException(isFolder ? T("Nur Ordner dieser Bibliothek lassen sich freigeben.", "Only folders of this library can be shared.") : T("Nur Notizen dieser Bibliothek lassen sich freigeben.", "Only notes of this library can be shared."));
         }
 
         var state = State();
@@ -169,13 +169,13 @@ public static class ShareService
         {
             return state?.FolderIdOf(relative) is { } folderId
                 ? new ShareTarget(null, folderId, name)
-                : throw new BusinessException("Dieser Ordner ist noch nicht auf dem Server. Sobald er abgeglichen ist, lässt er sich freigeben.");
+                : throw new BusinessException(T("Dieser Ordner ist noch nicht auf dem Server. Sobald er abgeglichen ist, lässt er sich freigeben.", "This folder is not on the server yet. As soon as it is synced, you can share it."));
         }
 
         var noteId = state?.Paths.FirstOrDefault(p => string.Equals(p.Value, relative, StringComparison.OrdinalIgnoreCase)).Key ?? 0;
         return noteId > 0
             ? new ShareTarget(noteId, null, name)
-            : throw new BusinessException("Diese Notiz ist noch nicht auf dem Server. Sobald sie abgeglichen ist, lässt sie sich freigeben.");
+            : throw new BusinessException(T("Diese Notiz ist noch nicht auf dem Server. Sobald sie abgeglichen ist, lässt sie sich freigeben.", "This note is not on the server yet. As soon as it is synced, you can share it."));
     }
 
     /// <summary>The shares of one of the person's own notes or folders.</summary>
@@ -188,7 +188,7 @@ public static class ShareService
         var name = (userName ?? string.Empty).Trim();
         if (name.Length == 0)
         {
-            throw new BusinessException("Bitte den Anmeldenamen der Person angeben.", UserNameField);
+            throw new BusinessException(T("Bitte den Anmeldenamen der Person angeben.", "Please enter the person’s sign-in name."), UserNameField);
         }
 
         CheckUntil(until);
@@ -211,7 +211,7 @@ public static class ShareService
         var password = string.IsNullOrEmpty(options.Password) ? null : options.Password;
         if (password is { Length: < 4 })
         {
-            throw new BusinessException("Das Passwort braucht mindestens 4 Zeichen.", PasswordField);
+            throw new BusinessException(T("Das Passwort braucht mindestens 4 Zeichen.", "The password needs at least 4 characters."), PasswordField);
         }
 
         CheckUntil(options.Until);
@@ -288,11 +288,11 @@ public static class ShareService
         catch (CloudException exception) when (exception.IsUnauthorized)
         {
             SyncService.DeviceRefused();
-            throw new BusinessException("Dieses Gerät ist am Server nicht mehr angemeldet – bitte unter Einstellungen › Verbindungen neu verbinden.");
+            throw new BusinessException(CoreLanguage.T("Dieses Gerät ist am Server nicht mehr angemeldet – bitte unter Einstellungen › Verbindungen neu verbinden.", "This device is no longer signed in to the server – please connect again under Settings › Connections."));
         }
         catch (CloudException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
         {
-            throw new BusinessException("Das gibt es auf dem Server nicht (mehr), oder es ist nicht für dich freigegeben.");
+            throw new BusinessException(CoreLanguage.T("Das gibt es auf dem Server nicht (mehr), oder es ist nicht für dich freigegeben.", "This does not exist on the server (anymore), or it is not shared with you."));
         }
         catch (CloudException exception) when ((int)exception.StatusCode == 422)
         {
@@ -311,7 +311,7 @@ public static class ShareService
         catch (Exception exception) when (exception is HttpRequestException or JsonException
                                           || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            throw new BusinessException("Der Server ist gerade nicht erreichbar – bitte später noch einmal.");
+            throw new BusinessException(CoreLanguage.T("Der Server ist gerade nicht erreichbar – bitte später noch einmal.", "The server can’t be reached right now – please try again later."));
         }
     }
 
@@ -351,7 +351,7 @@ public static class ShareService
     {
         if (until is { } day && day < DateOnly.FromDateTime(AppClock.Now.LocalDateTime))
         {
-            throw new BusinessException("Der letzte Tag darf nicht in der Vergangenheit liegen.", UntilField);
+            throw new BusinessException(T("Der letzte Tag darf nicht in der Vergangenheit liegen.", "The last day can’t be in the past."), UntilField);
         }
     }
 }

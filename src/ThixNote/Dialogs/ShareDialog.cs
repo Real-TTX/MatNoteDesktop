@@ -23,22 +23,22 @@ public sealed class ShareDialog : MatWindow
     private readonly InfoBar _message = new() { Margin = new Thickness(0, 0, 0, 12) };
     private readonly StackPanel _people = new() { Spacing = 6 };
     private readonly StackPanel _links = new() { Spacing = 6 };
-    private readonly TextBlock _noPeople = new() { Text = "Noch mit niemandem geteilt." };
-    private readonly TextBlock _noLinks = new() { Text = "Noch kein Link." };
-    private readonly TextBox _userName = new() { Watermark = "Anmeldename" };
-    private readonly ComboBox _permission = new() { ItemsSource = new[] { "Lesen", "Bearbeiten" }, SelectedIndex = 0, MinWidth = 140 };
-    private readonly Button _sharePerson = new() { Content = new IconLabel { Icon = "user", Text = "Freigeben" } };
-    private readonly TextBox _label = new() { Watermark = "z. B. Team" };
+    private readonly TextBlock _noPeople = new() { Text = T("Noch mit niemandem geteilt.", "Not shared with anyone yet.") };
+    private readonly TextBlock _noLinks = new() { Text = T("Noch kein Link.", "No link yet.") };
+    private readonly TextBox _userName = new() { Watermark = T("Anmeldename", "Sign-in name") };
+    private readonly ComboBox _permission = new() { ItemsSource = new[] { T("Lesen", "Read"), T("Bearbeiten", "Edit") }, SelectedIndex = 0, MinWidth = 140 };
+    private readonly Button _sharePerson = new() { Content = new IconLabel { Icon = "user", Text = T("Freigeben", "Share") } };
+    private readonly TextBox _label = new() { Watermark = T("z. B. Team", "e.g. Team") };
     private readonly TextBox _password = new() { PasswordChar = '●' };
-    private readonly CalendarDatePicker _until = new() { Watermark = "kein Ende", HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly CheckBox _allowDownload = new() { Content = "Herunterladen erlauben", IsChecked = true };
-    private readonly Button _createLink = new() { Content = new IconLabel { Icon = "link", Text = "Link erstellen" } };
+    private readonly CalendarDatePicker _until = new() { Watermark = T("kein Ende", "no end"), HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly CheckBox _allowDownload = new() { Content = T("Herunterladen erlauben", "Allow download"), IsChecked = true };
+    private readonly Button _createLink = new() { Content = new IconLabel { Icon = "link", Text = T("Link erstellen", "Create link") } };
     private bool _isBusy;
 
     private ShareDialog(ShareTarget target)
     {
         _target = target;
-        Title = target.IsFolder ? $"Ordner „{target.Name}“ freigeben" : $"„{target.Name}“ freigeben";
+        Title = target.IsFolder ? F("Ordner „{0}“ freigeben", "Share folder “{0}”", target.Name) : F("„{0}“ freigeben", "Share “{0}”", target.Name);
         Width = 640;
         MaxHeight = 820;
         SizeToContent = SizeToContent.Height;
@@ -49,27 +49,27 @@ public sealed class ShareDialog : MatWindow
         _message.Hide();
         _noPeople.Theme = _noLinks.Theme = Ui.Theme("MatText.Muted");
         _sharePerson.Theme = Ui.Theme("MatButton.Primary");
-        AutomationProperties.SetName(_userName, "Anmeldename der Person");
-        AutomationProperties.SetName(_permission, "Was die Person darf");
-        AutomationProperties.SetName(_label, "Bezeichnung des Links");
-        AutomationProperties.SetName(_password, "Passwort des Links");
-        AutomationProperties.SetName(_until, "Letzter Tag");
+        AutomationProperties.SetName(_userName, T("Anmeldename der Person", "Sign-in name of the person"));
+        AutomationProperties.SetName(_permission, T("Was die Person darf", "What the person may do"));
+        AutomationProperties.SetName(_label, T("Bezeichnung des Links", "Label of the link"));
+        AutomationProperties.SetName(_password, T("Passwort des Links", "Password of the link"));
+        AutomationProperties.SetName(_until, T("Letzter Tag", "Last day"));
 
         var heading = new TextBlock { Text = Title, FontSize = MatTokens.Type.FsLg, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         var server = LibraryWords.Host(SettingsService.Get().Cloud.ServerUrl);
         var intro = new TextBlock
         {
             Text = target.IsFolder
-                ? $"Wer den Ordner sieht, sieht auch seine Unterordner und Notizen. Eine Person nennst du mit ihrem Anmeldenamen auf {server}, genau so geschrieben – MatNote zeigt nie eine Liste von Personen."
-                : $"Eine Person nennst du mit ihrem Anmeldenamen auf {server}, genau so geschrieben – MatNote zeigt nie eine Liste von Personen.",
+                ? F("Wer den Ordner sieht, sieht auch seine Unterordner und Notizen. Eine Person nennst du mit ihrem Anmeldenamen auf {0}, genau so geschrieben – MatNote zeigt nie eine Liste von Personen.", "Whoever sees the folder also sees its subfolders and notes. Name a person by their sign-in name on {0}, spelled exactly – MatNote never shows a list of people.", server)
+                : F("Eine Person nennst du mit ihrem Anmeldenamen auf {0}, genau so geschrieben – MatNote zeigt nie eine Liste von Personen.", "Name a person by their sign-in name on {0}, spelled exactly – MatNote never shows a list of people.", server),
             Theme = Ui.Theme("MatText.Muted"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 14),
         };
 
         // ---- people ----
-        var userField = Field("Anmeldename", ShareService.UserNameField, _userName);
-        var permissionField = Field("Darf", null, _permission);
+        var userField = Field(T("Anmeldename", "Sign-in name"), ShareService.UserNameField, _userName);
+        var permissionField = Field(T("Darf", "Permission"), null, _permission);
         var addPerson = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 8, 0, 0) };
         addPerson.Children.Add(userField);
         permissionField.Margin = new Thickness(8, 0, 0, 0);
@@ -81,10 +81,10 @@ public sealed class ShareDialog : MatWindow
         addPerson.Children.Add(_sharePerson);
 
         // ---- links ----
-        var labelField = Field("Bezeichnung (nur für dich)", null, _label);
-        var passwordField = Field("Passwort (optional)", ShareService.PasswordField, _password);
-        passwordField.Hint = "Mindestens 4 Zeichen.";
-        var untilField = Field("Letzter Tag (optional)", ShareService.UntilField, _until);
+        var labelField = Field(T("Bezeichnung (nur für dich)", "Label (only for you)"), null, _label);
+        var passwordField = Field(T("Passwort (optional)", "Password (optional)"), ShareService.PasswordField, _password);
+        passwordField.Hint = T("Mindestens 4 Zeichen.", "At least 4 characters.");
+        var untilField = Field(T("Letzter Tag (optional)", "Last day (optional)"), ShareService.UntilField, _until);
         var linkFields = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), Margin = new Thickness(0, 8, 0, 0) };
         linkFields.Children.Add(labelField);
         passwordField.Margin = new Thickness(8, 0, 0, 0);
@@ -95,7 +95,7 @@ public sealed class ShareDialog : MatWindow
         linkFields.Children.Add(untilField);
         var linkActions = new ActionBar { Children = { _createLink, _allowDownload } };
 
-        var done = new Button { Content = new IconLabel { Icon = "check", Text = "Fertig" }, IsCancel = true };
+        var done = new Button { Content = new IconLabel { Icon = "check", Text = T("Fertig", "Done") }, IsCancel = true };
         done.Click += (_, _) => Close();
 
         var body = new StackPanel
@@ -103,8 +103,8 @@ public sealed class ShareDialog : MatWindow
             Children =
             {
                 _message,
-                Section("Personen"), _noPeople, _people, addPerson,
-                Section("Links"), new TextBlock { Text = "Wer den Link hat, liest ohne Konto mit – mit Passwort nur, wer es kennt.", Theme = Ui.Theme("MatText.Muted"), TextWrapping = TextWrapping.Wrap },
+                Section(T("Personen", "People")), _noPeople, _people, addPerson,
+                Section("Links"), new TextBlock { Text = T("Wer den Link hat, liest ohne Konto mit – mit Passwort nur, wer es kennt.", "Whoever has the link can read without an account – with a password, only those who know it."), Theme = Ui.Theme("MatText.Muted"), TextWrapping = TextWrapping.Wrap },
                 _noLinks, _links, linkFields, linkActions,
             },
         };
@@ -211,8 +211,8 @@ public sealed class ShareDialog : MatWindow
 
     private Control PersonRow(NoteShare share)
     {
-        var permission = new ComboBox { ItemsSource = new[] { "Lesen", "Bearbeiten" }, SelectedIndex = share.CanEdit ? 1 : 0, MinWidth = 140, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(permission, $"Was {share.Who} darf");
+        var permission = new ComboBox { ItemsSource = new[] { T("Lesen", "Read"), T("Bearbeiten", "Edit") }, SelectedIndex = share.CanEdit ? 1 : 0, MinWidth = 140, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(permission, F("Was {0} darf", "What {0} may do", share.Who));
         permission.SelectionChanged += async (_, _) =>
         {
             if ((permission.SelectedIndex == 1) != share.CanEdit)
@@ -224,31 +224,31 @@ public sealed class ShareDialog : MatWindow
                 });
             }
         };
-        return Row("user", share.Who, share.Until is { } until ? $"bis {Day(until)}" : null, null, permission, StopButton(share));
+        return Row("user", share.Who, share.Until is { } until ? F("bis {0}", "until {0}", Day(until)) : null, null, permission, StopButton(share));
     }
 
     private Control LinkRow(NoteShare share)
     {
-        var details = new List<string> { share.HasPassword ? "mit Passwort" : "ohne Passwort", share.AllowDownload ? "Herunterladen erlaubt" : "kein Herunterladen" };
+        var details = new List<string> { share.HasPassword ? T("mit Passwort", "with password") : T("ohne Passwort", "without password"), share.AllowDownload ? T("Herunterladen erlaubt", "download allowed") : T("kein Herunterladen", "no download") };
         if (share.Until is { } until)
         {
-            details.Add($"bis {Day(until)}");
+            details.Add(F("bis {0}", "until {0}", Day(until)));
         }
 
         if (share.Views > 0)
         {
-            details.Add(share.Views == 1 ? "1 Aufruf" : $"{share.Views} Aufrufe");
+            details.Add(share.Views == 1 ? T("1 Aufruf", "1 view") : F("{0} Aufrufe", "{0} views", share.Views));
         }
 
         var copy = new Button { Theme = Ui.Theme("MatButton.Icon"), Content = new MatIcon { Icon = "copy", Size = 16 }, VerticalAlignment = VerticalAlignment.Center };
-        ToolTip.SetTip(copy, "Link kopieren");
-        AutomationProperties.SetName(copy, $"{share.Who} kopieren");
+        ToolTip.SetTip(copy, T("Link kopieren", "Copy link"));
+        AutomationProperties.SetName(copy, F("{0} kopieren", "Copy {0}", share.Who));
         copy.Click += (_, _) =>
         {
             if (share.Url is { } url)
             {
                 Ui.CopyToClipboard(this, url);
-                _message.Show("Link kopiert.", InfoSeverity.Success);
+                _message.Show(T("Link kopiert.", "Link copied."), InfoSeverity.Success);
             }
         };
         return Row("link", share.Who, string.Join(" · ", details), share.Url, copy, StopButton(share));
@@ -289,11 +289,11 @@ public sealed class ShareDialog : MatWindow
     private Button StopButton(NoteShare share)
     {
         var stop = new Button { Theme = Ui.Theme("MatButton.Icon"), Content = new MatIcon { Icon = "x", Size = 16 }, VerticalAlignment = VerticalAlignment.Center };
-        ToolTip.SetTip(stop, "Beenden");
-        AutomationProperties.SetName(stop, $"Freigabe für {share.Who} beenden");
+        ToolTip.SetTip(stop, T("Beenden", "Stop"));
+        AutomationProperties.SetName(stop, F("Freigabe für {0} beenden", "Stop sharing with {0}", share.Who));
         stop.Click += async (_, _) =>
         {
-            if (share.IsLink && !await ConfirmDialog.AskAsync(this, "Link beenden?", "Der Link funktioniert danach nicht mehr – auch nicht für die, denen du ihn gegeben hast.", "Beenden", isDestructive: true))
+            if (share.IsLink && !await ConfirmDialog.AskAsync(this, T("Link beenden?", "Stop the link?"), T("Der Link funktioniert danach nicht mehr – auch nicht für die, denen du ihn gegeben hast.", "The link stops working – also for those you gave it to."), T("Beenden", "Stop"), isDestructive: true))
             {
                 return;
             }
@@ -314,7 +314,7 @@ public sealed class ShareDialog : MatWindow
             var share = await ShareService.ShareWithPersonAsync(_target, _userName.Text ?? string.Empty, _permission.SelectedIndex == 1);
             _userName.Text = string.Empty;
             Fill(await ShareService.SharesOfAsync(_target));
-            _message.Show($"Mit {share.Who} geteilt.", InfoSeverity.Success);
+            _message.Show(F("Mit {0} geteilt.", "Shared with {0}.", share.Who), InfoSeverity.Success);
             _userName.Focus();
         });
     }
@@ -333,7 +333,7 @@ public sealed class ShareDialog : MatWindow
                 Ui.CopyToClipboard(this, url);
             }
 
-            _message.Show("Link erstellt und kopiert.", InfoSeverity.Success);
+            _message.Show(T("Link erstellt und kopiert.", "Link created and copied."), InfoSeverity.Success);
         });
     }
 
@@ -380,5 +380,5 @@ public sealed class ShareDialog : MatWindow
 
     private static TextBlock Section(string text) => new() { Text = text, Theme = Ui.Theme("MatText.SectionTitle"), Margin = new Thickness(0, 14, 0, 6) };
 
-    private static string Day(DateOnly day) => day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+    private static string Day(DateOnly day) => day.ToString("d", CultureInfo.CurrentCulture);
 }

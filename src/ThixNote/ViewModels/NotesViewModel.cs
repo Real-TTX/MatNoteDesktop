@@ -36,7 +36,7 @@ public sealed partial class NotesViewModel : ObservableObject
     [ObservableProperty] private LibraryItemViewModel? selectedLibraryItem;
     [ObservableProperty] private DocumentViewModel? activeDocument;
     [ObservableProperty] private string searchText = string.Empty;
-    [ObservableProperty] private string listTitle = "Alle Notizen";
+    [ObservableProperty] private string listTitle = T("Alle Notizen", "All notes");
     [ObservableProperty] private string listSubtitle = string.Empty;
 
     /// <summary>ThixNote is a small editor like Notepad (no menu, the list over the editor): the compact view, or a narrow window.</summary>
@@ -92,9 +92,9 @@ public sealed partial class NotesViewModel : ObservableObject
     public bool ShowShareFolder => CanShare && View.Kind == NotesViewKind.Folder;
     public bool IsActiveFavorite => ActiveDocument is not null && IsFavorite(ActiveDocument.FilePath);
     public bool ShowListEmpty => LibraryItems.Count == 0;
-    public string ListEmptyText => SearchText.Trim().Length > 0 ? "Keine Notiz passt zur Suche." : View.Kind == NotesViewKind.Favorites ? "Noch keine Favoriten. Strg+D merkt eine Notiz vor." : "Noch keine Notizen hier.";
+    public string ListEmptyText => SearchText.Trim().Length > 0 ? T("Keine Notiz passt zur Suche.", "No note matches the search.") : View.Kind == NotesViewKind.Favorites ? T("Noch keine Favoriten. Strg+D merkt eine Notiz vor.", "No favorites yet. Ctrl+D marks a note as a favorite.") : T("Noch keine Notizen hier.", "No notes here yet.");
     public double EditorFontSize => 15 * Zoom / 100.0;
-    public string ZoomText => $"{Zoom} %";
+    public string ZoomText => F("{0} %", "{0}%", Zoom);
 
     // Dialogs are provided by the window.
     public Func<string, bool, Task<string?>>? PromptPassword { get; set; }
@@ -122,7 +122,7 @@ public sealed partial class NotesViewModel : ObservableObject
         {
             if (!NoteLibrary.IsSupportedFile(path))
             {
-                _ = ReportAsync($"ThixNote öffnet nur .md, .txt und .txts: {Path.GetFileName(path)}");
+                _ = ReportAsync(F("ThixNote öffnet nur .md, .txt und .txts: {0}", "ThixNote opens only .md, .txt and .txts: {0}", Path.GetFileName(path)));
                 continue;
             }
 
@@ -188,7 +188,7 @@ public sealed partial class NotesViewModel : ObservableObject
         }
         else
         {
-            _ = ReportAsync("Dieser Link führt zu einer Notiz auf einem MatNote-Server. Er funktioniert in einer Bibliothek auf dem Server.");
+            _ = ReportAsync(T("Dieser Link führt zu einer Notiz auf einem MatNote-Server. Er funktioniert in einer Bibliothek auf dem Server.", "This link leads to a note on a MatNote server. It works in a library on the server."));
         }
     }
 
@@ -440,7 +440,7 @@ public sealed partial class NotesViewModel : ObservableObject
         }
 
         await CopyText(text);
-        document.StatusText = parameters.Count > 0 ? "Mit deinen Werten in die Zwischenablage kopiert" : "In die Zwischenablage kopiert";
+        document.StatusText = parameters.Count > 0 ? T("Mit deinen Werten in die Zwischenablage kopiert", "Copied to the clipboard with your values") : T("In die Zwischenablage kopiert", "Copied to the clipboard");
     }
 
     [RelayCommand]
@@ -475,7 +475,7 @@ public sealed partial class NotesViewModel : ObservableObject
             return;
         }
 
-        var title = await PromptText("Notiz umbenennen", "Titel", document.Title);
+        var title = await PromptText(T("Notiz umbenennen", "Rename note"), T("Titel", "Title"), document.Title);
         if (string.IsNullOrWhiteSpace(title) || title.Trim() == document.Title)
         {
             return;
@@ -493,7 +493,7 @@ public sealed partial class NotesViewModel : ObservableObject
             return;
         }
 
-        var password = await PromptPassword("Mit Kennwort schützen", true);
+        var password = await PromptPassword(T("Mit Kennwort schützen", "Protect with a password"), true);
         if (string.IsNullOrEmpty(password))
         {
             return;
@@ -518,7 +518,7 @@ public sealed partial class NotesViewModel : ObservableObject
             return;
         }
 
-        if (await Confirm("Kennwortschutz entfernen?", "Die Notiz wird danach unverschlüsselt als Markdown (.md) gespeichert.", "Schutz entfernen", true))
+        if (await Confirm(T("Kennwortschutz entfernen?", "Remove password protection?"), T("Die Notiz wird danach unverschlüsselt als Markdown (.md) gespeichert.", "The note is then saved unencrypted as Markdown (.md)."), T("Schutz entfernen", "Remove protection"), true))
         {
             await RunGuardedAsync(document.Unprotect);
         }
@@ -544,7 +544,7 @@ public sealed partial class NotesViewModel : ObservableObject
         await RunGuardedAsync(() =>
         {
             NoteExporter.ExportToFile(document.FilePath, document.Title, document.Text, format, targetPath);
-            document.StatusText = $"Exportiert: {Path.GetFileName(targetPath)}";
+            document.StatusText = F("Exportiert: {0}", "Exported: {0}", Path.GetFileName(targetPath));
         });
     }
 
@@ -557,7 +557,7 @@ public sealed partial class NotesViewModel : ObservableObject
             return;
         }
 
-        if (!await Confirm("In den Papierkorb verschieben?", $"„{document.TabTitle}“ kommt in den Papierkorb und lässt sich von dort zurückholen.", "In den Papierkorb", true))
+        if (!await Confirm(T("In den Papierkorb verschieben?", "Move to trash?"), F("„{0}“ kommt in den Papierkorb und lässt sich von dort zurückholen.", "“{0}” goes to the trash and can be restored from there.", document.TabTitle), T("In den Papierkorb", "Move to trash"), true))
         {
             return;
         }
@@ -581,7 +581,7 @@ public sealed partial class NotesViewModel : ObservableObject
             return;
         }
 
-        var name = (await PromptText("Neuer Ordner", "Name des Ordners", string.Empty))?.Trim();
+        var name = (await PromptText(T("Neuer Ordner", "New folder"), T("Name des Ordners", "Folder name"), string.Empty))?.Trim();
         if (string.IsNullOrEmpty(name))
         {
             return;
@@ -701,7 +701,8 @@ public sealed partial class NotesViewModel : ObservableObject
             LegacyNotes.MigrateFolder(NotesFolder);
             if (isFirstStart && !AppPaths.HasOverride)
             {
-                NoteLibrary.CreateNote(NotesFolder, "Willkommen bei ThixNote", WelcomeText);
+                // written once, in the language of the program; after that it is the person's note
+                NoteLibrary.CreateNote(NotesFolder, T("Willkommen bei ThixNote", "Welcome to ThixNote"), WelcomeText);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -765,13 +766,13 @@ public sealed partial class NotesViewModel : ObservableObject
         items.ForEach(LibraryItems.Add);
         isSyncingSelection = false;
 
-        ListTitle = query.Length > 0 ? "Suche" : View.Kind switch
+        ListTitle = query.Length > 0 ? T("Suche", "Search") : View.Kind switch
         {
-            NotesViewKind.Favorites => "Favoriten",
+            NotesViewKind.Favorites => T("Favoriten", "Favorites"),
             NotesViewKind.Folder => Path.GetRelativePath(NotesFolder, View.FolderPath!),
-            _ => "Alle Notizen",
+            _ => T("Alle Notizen", "All notes"),
         };
-        ListSubtitle = items.Count == 1 ? "1 Notiz" : $"{items.Count} Notizen";
+        ListSubtitle = items.Count == 1 ? T("1 Notiz", "1 note") : F("{0} Notizen", "{0} notes", items.Count);
         OnPropertyChanged(nameof(ShowListEmpty));
         OnPropertyChanged(nameof(ListEmptyText));
         SyncListSelection();
@@ -866,7 +867,7 @@ public sealed partial class NotesViewModel : ObservableObject
         }
     }
 
-    private const string WelcomeText =
+    private static string WelcomeText => T(
         "Jede Notiz ist eine ganz normale Datei in **Dokumente/ThixNote**. Der Dateiname ist der Titel – er steht im Tab, " +
         "umbenennen geht mit F2 oder einem Doppelklick auf den Tab.\n\n" +
         "> Schnell notieren. Nichts weiter.\n\n" +
@@ -874,5 +875,13 @@ public sealed partial class NotesViewModel : ObservableObject
         "- Mehrere Notizen gleichzeitig in **Tabs** (Strg+N neu, Strg+W schließen, Strg+Tab wechseln)\n" +
         "- Eine neue Notiz heißt nach ihrer ersten Zeile, bis du sie umbenennst\n" +
         "- Fenster schmal ziehen: ThixNote wird zum kleinen Editor wie Notepad\n" +
-        "- Strg+E zeigt die Vorschau, das Schloss schützt eine Notiz mit Kennwort\n";
+        "- Strg+E zeigt die Vorschau, das Schloss schützt eine Notiz mit Kennwort\n",
+        "Every note is an ordinary file in **Documents/ThixNote**. The file name is the title – it is shown in the tab; " +
+        "rename it with F2 or a double click on the tab.\n\n" +
+        "> Jot it down. Nothing more.\n\n" +
+        "- `.md` Markdown, `.txt` plain text, `.txts` encrypted with a password\n" +
+        "- Several notes at once in **tabs** (Ctrl+N new, Ctrl+W close, Ctrl+Tab switch)\n" +
+        "- A new note is named after its first line until you rename it\n" +
+        "- Make the window narrow: ThixNote becomes a small editor like Notepad\n" +
+        "- Ctrl+E shows the preview, the lock protects a note with a password\n");
 }

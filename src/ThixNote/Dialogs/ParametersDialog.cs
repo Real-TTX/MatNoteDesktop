@@ -21,7 +21,7 @@ public sealed class ParametersDialog : MatWindow
 
     private ParametersDialog(IReadOnlyList<NoteParameter> parameters)
     {
-        Title = "Werte einsetzen";
+        Title = T("Werte einsetzen", "Fill in values");
         Width = 460;
         MaxHeight = 720;
         SizeToContent = SizeToContent.Height;
@@ -33,7 +33,7 @@ public sealed class ParametersDialog : MatWindow
         var heading = new TextBlock { Text = Title, FontSize = MatTokens.Type.FsLg, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
         var intro = new TextBlock
         {
-            Text = "Die Notiz hat Platzhalter. Was du hier einträgst, steht in der Kopie an ihrer Stelle; ein leeres Feld nimmt die Vorgabe oder lässt den Platzhalter stehen.",
+            Text = T("Die Notiz hat Platzhalter. Was du hier einträgst, steht in der Kopie an ihrer Stelle; ein leeres Feld nimmt die Vorgabe oder lässt den Platzhalter stehen.", "The note has placeholders. What you enter here takes their place in the copy; an empty field takes the default or leaves the placeholder."),
             Theme = Ui.Theme("MatText.Muted"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 12),
@@ -53,10 +53,10 @@ public sealed class ParametersDialog : MatWindow
             fields.Children.Add(new MatFormField { Label = parameter.Name, Content = box });
         }
 
-        var copy = new Button { Content = new IconLabel { Icon = "copy", Text = "Kopieren" }, Theme = Ui.Theme("MatButton.Primary") };
-        ToolTip.SetTip(copy, $"Kopieren ({Ui.CommandKey}+Enter)");
+        var copy = new Button { Content = new IconLabel { Icon = "copy", Text = T("Kopieren", "Copy") }, Theme = Ui.Theme("MatButton.Primary") };
+        ToolTip.SetTip(copy, F("Kopieren ({0}+Enter)", "Copy ({0}+Enter)", Ui.CommandKey));
         copy.Click += (_, _) => Take();
-        var cancel = new Button { Content = new IconLabel { Icon = "x", Text = "Abbrechen" }, IsCancel = true };
+        var cancel = new Button { Content = new IconLabel { Icon = "x", Text = T("Abbrechen", "Cancel") }, IsCancel = true };
         cancel.Click += (_, _) => Close();
 
         var scroll = new ScrollViewer { Content = fields, MaxHeight = 480, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };

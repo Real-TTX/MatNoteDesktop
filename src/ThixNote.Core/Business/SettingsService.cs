@@ -44,7 +44,7 @@ public static class SettingsService
     {
         if (string.IsNullOrWhiteSpace(folder) || !Path.IsPathRooted(folder))
         {
-            throw new BusinessException("Bitte einen vollständigen Ordnerpfad wählen.", nameof(AppSettings.NotesFolder));
+            throw new BusinessException(T("Bitte einen vollständigen Ordnerpfad wählen.", "Please choose a full folder path."), nameof(AppSettings.NotesFolder));
         }
 
         AccessPolicy.EnsureConfigurationEditable();
@@ -55,7 +55,7 @@ public static class SettingsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            throw new BusinessException($"Der Ordner kann nicht verwendet werden: {exception.Message}", nameof(AppSettings.NotesFolder));
+            throw new BusinessException(F("Der Ordner kann nicht verwendet werden: {0}", "The folder can’t be used: {0}", exception.Message), nameof(AppSettings.NotesFolder));
         }
 
         return Update(settings => settings with { NotesFolder = NoteLibrary.IsSamePath(full, AppPaths.DefaultNotesFolder) ? string.Empty : full });
@@ -103,12 +103,12 @@ public static class SettingsService
     {
         if (!Enum.IsDefined(settings.Theme))
         {
-            throw new BusinessException("Dieses Erscheinungsbild gibt es nicht.", nameof(AppSettings.Theme));
+            throw new BusinessException(T("Dieses Erscheinungsbild gibt es nicht.", "This appearance does not exist."), nameof(AppSettings.Theme));
         }
 
         if (settings.EditorZoom is < MinZoom or > MaxZoom)
         {
-            throw new BusinessException($"Die Textgröße muss zwischen {MinZoom} und {MaxZoom} % liegen.", nameof(AppSettings.EditorZoom));
+            throw new BusinessException(F("Die Textgröße muss zwischen {0} und {1} % liegen.", "The text size must be between {0} and {1}%.", MinZoom, MaxZoom), nameof(AppSettings.EditorZoom));
         }
     }
 }

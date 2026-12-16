@@ -170,8 +170,8 @@ public partial class App : Application
     {
         if (await Task.Run(() => SyncService.ConnectFromLauncherAsync()) is { } account)
         {
-            Ui.Post(() => MatNotification.Show("Mit der MatCloud verbunden",
-                $"ThixNote gleicht deine Notizen jetzt mit der MatCloud ab (Konto {account}, angemeldet von MatLauncher).",
+            Ui.Post(() => MatNotification.Show(T("Mit der MatCloud verbunden", "Connected to MatCloud"),
+                F("ThixNote gleicht deine Notizen jetzt mit der MatCloud ab (Konto {0}, angemeldet von MatLauncher).", "ThixNote now syncs your notes with MatCloud (account {0}, signed in by MatLauncher).", account),
                 onClick: () => App.Instance.ShowSettings(Pages.SettingsPage.ConnectionsTab)));
         }
     }
@@ -474,7 +474,7 @@ public partial class App : Application
     {
         Log.Error("Unhandled error", e.Exception);
         e.Handled = true;
-        var text = e.Exception is BusinessException ? e.Exception.Message : $"{e.Exception.Message} – Details im Protokoll ({AppPaths.LogDirectory}).";
-        MatNotification.Show(e.Exception is BusinessException ? "ThixNote" : "Unerwarteter Fehler", text, isWarning: true);
+        var text = e.Exception is BusinessException ? e.Exception.Message : F("{0} – Details im Protokoll ({1}).", "{0} – details in the log ({1}).", e.Exception.Message, AppPaths.LogDirectory);
+        MatNotification.Show(e.Exception is BusinessException ? "ThixNote" : T("Unerwarteter Fehler", "Unexpected error"), text, isWarning: true);
     }
 }

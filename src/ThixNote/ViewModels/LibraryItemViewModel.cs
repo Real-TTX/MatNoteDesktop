@@ -50,9 +50,9 @@ public sealed partial class LibraryItemViewModel : ObservableObject
     public bool HasFolder => File.FolderName.Length > 0;
 
     public string PreviewText => Other is { } other
-        ? $"{other.TypeText} · öffnet im Browser"
+        ? F("{0} · öffnet im Browser", "{0} · opens in the browser", other.TypeText)
         : IsEncrypted
-            ? "Mit Kennwort geschützt"
+            ? T("Mit Kennwort geschützt", "Protected with a password")
             : BuildPreview(File.Content);
 
     /// <summary>"14:28", "Gestern, 17:56", "12.11., 09:14" – and the folder, if the note is in one.</summary>
@@ -67,6 +67,6 @@ public sealed partial class LibraryItemViewModel : ObservableObject
             .Where(line => line.Length > 0)
             .Take(3);
         var preview = MarkdownSymbols.Replace(Links.Replace(string.Join(" ", lines), "$1"), string.Empty);
-        return preview.Length == 0 ? "Leer" : preview.Length > 140 ? preview[..140] + "…" : preview;
+        return preview.Length == 0 ? T("Leer", "Empty") : preview.Length > 140 ? preview[..140] + "…" : preview;
     }
 }
