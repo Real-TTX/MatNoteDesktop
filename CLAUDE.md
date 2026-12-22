@@ -199,7 +199,7 @@ src/MatNote            (Avalonia app)
                         TabStrip (shown in the title bar), SettingsPage (Allgemein – first "Mit der Anmeldung starten" and
                         "Anwendung ins Tray minimieren" – | Verbindungen | Updates | Erweitert; Verbindungen (Matthix.Apps
                         docs/CONNECTIONS.md): first the open library – on this computer "Server verbinden" / "Mit MatCloud synchronisieren",
-                        then its sign-in: address, device name, "Im Browser anmelden" shows the code big and waits (Abbrechen), for MatCloud
+                        then its sign-in: address (MatCloud: `SyncService.DefaultServerUrl` = https://matcloud.info until one was used, that one stays; a server: empty), device name, "Im Browser anmelden" shows the code big and waits (Abbrechen), for MatCloud
                         user name + password as the second way; connected: account, server, state, last sync, "Jetzt synchronisieren",
                         "Im Browser öffnen", "Trennen" (SyncService.DisconnectAsync) –, then a card per library (Öffnen, Umbenennen, Trennen =
                         LibraryService.Remove) and "Neue Bibliothek …" (name, folder following the name, where: this computer, a server,

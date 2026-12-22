@@ -158,7 +158,7 @@ Mit MatCloud, der Cloud der Thix-Apps (selbst betrieben, Docker), sind deine Not
 
 **Verbinden:** Einstellungen › Verbindungen (Strg+, und dann der Tab „Verbindungen“, oder unten im Menü „Verbinden“), dort „Mit MatCloud synchronisieren“.
 
-1. Die Adresse deiner MatCloud eintragen (z. B. `https://cloud.example.com`) und den Namen dieses Geräts prüfen.
+1. Die Adresse steht schon da (`https://matcloud.info`; nur ändern, wenn du eine eigene MatCloud betreibst). Den Namen dieses Geräts prüfen.
 2. **Im Browser anmelden:** MatNote zeigt einen Code groß an und öffnet die Anmeldeseite der Cloud. Dort anmelden (mit Passwort oder über MatIdentity), den Code vergleichen und bestätigen. MatNote verbindet sich dann von selbst; „Abbrechen“ beendet das Warten.
 3. Oder **mit Benutzername und Passwort** eines lokalen Kontos der Cloud. Das Passwort wird nur für die Anmeldung gebraucht und nie gespeichert.
 

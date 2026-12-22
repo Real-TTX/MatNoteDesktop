@@ -89,7 +89,7 @@
                   </controls:ActionBar>
                 </StackPanel>
                 <StackPanel x:Name="ConnectForm" IsVisible="False">
-                  <mat:MatFormField x:Name="ServerUrlField" Label="{mat:T 'Adresse der Cloud', 'Cloud address'}" controls:FormErrors.Field="ServerUrl" Hint="{mat:T 'Die Adresse deiner MatCloud, z. B. https://cloud.example.com', 'The address of your MatCloud, e.g. https://cloud.example.com'}">
+                  <mat:MatFormField x:Name="ServerUrlField" Label="{mat:T 'Adresse der Cloud', 'Cloud address'}" controls:FormErrors.Field="ServerUrl" Hint="{mat:T 'Nur ändern, wenn du eine eigene MatCloud betreibst.', 'Change it only if you run a MatCloud of your own.'}">
                     <TextBox x:Name="ServerUrlBox" Watermark="https://" AutomationProperties.Name="{mat:T 'Adresse der Cloud', 'Cloud address'}" />
                   </mat:MatFormField>
                   <mat:MatFormField x:Name="DeviceNameField" Label="{mat:T 'Name dieses Geräts', 'Name of this device'}" controls:FormErrors.Field="DeviceName" Hint="{mat:T 'So erscheint dieser Computer in der Cloud unter „Geräte“.', 'This is how this computer appears in the cloud under “Devices”.'}">

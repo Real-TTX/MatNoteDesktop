@@ -361,16 +361,19 @@ public partial class SettingsPage : UserControl
             ServerUrlField.Label = toServer ? T("Adresse des Servers", "Server address") : T("Adresse der MatCloud", "MatCloud address");
             ServerUrlField.Hint = toServer
                 ? T("Die Adresse deines MatNote, z. B. https://notes.example.com", "The address of your MatNote, e.g. https://notes.example.com")
-                : T("Die Adresse deiner MatCloud, z. B. https://cloud.example.com", "The address of your MatCloud, e.g. https://cloud.example.com");
+                : T("Nur ändern, wenn du eine eigene MatCloud betreibst.", "Change it only if you run a MatCloud of your own.");
             AutomationProperties.SetName(ServerUrlBox, ServerUrlField.Label);
             DeviceNameField.Hint = toServer
                 ? T("So erscheint dieser Computer im MatNote bei den verbundenen Apps.", "This is how this computer appears in MatNote under the connected apps.")
                 : T("So erscheint dieser Computer in MatCloud unter „Geräte“.", "This is how this computer appears in MatCloud under “Devices”.");
             ShowPasswordSignInButton.IsVisible = !toServer;
             PasswordSignIn.IsVisible &= !toServer;
-            if (string.IsNullOrEmpty(ServerUrlBox.Text) && _connectKind == cloud.Kind)
+            if (string.IsNullOrEmpty(ServerUrlBox.Text) && _connectKind is { } kind)
             {
-                ServerUrlBox.Text = cloud.ServerUrl;
+                // the address used before; the first sign-in at MatCloud starts with matcloud.info (a server has no such default)
+                ServerUrlBox.Text = kind == cloud.Kind && cloud.ServerUrl.Length > 0 ? cloud.ServerUrl
+                    : kind == CloudKind.MatCloud ? SyncService.DefaultServerUrl
+                    : string.Empty;
             }
 
             if (string.IsNullOrEmpty(UserNameBox.Text) && cloud.Kind == CloudKind.MatCloud)
@@ -621,8 +624,12 @@ public partial class SettingsPage : UserControl
         FocusWhenShown(ServerUrlBox);
     }
 
-    /// <summary>A field that was hidden until now takes the focus once it is laid out.</summary>
-    private static void FocusWhenShown(Control control) => Dispatcher.UIThread.Post(() => control.Focus(), DispatcherPriority.Loaded);
+    /// <summary>A field that was hidden until now takes the focus once it is laid out; what it holds is selected, so typing replaces it.</summary>
+    private static void FocusWhenShown(Control control) => Dispatcher.UIThread.Post(() =>
+    {
+        control.Focus();
+        (control as TextBox)?.SelectAll();
+    }, DispatcherPriority.Loaded);
 
     private void OnSyncStatusChanged(object? sender, SyncStatus status) => Ui.Post(LoadCloud);
 

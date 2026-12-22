@@ -283,10 +283,11 @@ public sealed class UiTests
             Assert.True(page.ConnectForm.IsVisible);
             Assert.True(page.ServerUrlBox.IsFocused);
             Assert.Equal("Adresse der MatCloud", page.ServerUrlField.Label);
+            Assert.Equal("https://matcloud.info", page.ServerUrlBox.Text); // nobody has to know the address
             Assert.True(page.ShowPasswordSignInButton.IsVisible);
             Assert.Equal(AppInfo.MachineName, page.DeviceNameBox.Text);
 
-            // The address, Enter: the code shows big, the browser opens the cloud's page for it.
+            // Another address, typed over it, Enter: the code shows big, the browser opens the cloud's page for it.
             window.KeyTextInput("cloud.example.test");
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             WaitUntil(window, () => page.CloudCode.IsVisible);
@@ -582,6 +583,7 @@ public sealed class UiTests
             Settle(window);
             Assert.True(page.ServerUrlBox.IsFocused);
             Assert.Equal("Adresse des Servers", page.ServerUrlField.Label);
+            Assert.True(string.IsNullOrEmpty(page.ServerUrlBox.Text), "a server of one's own has no default");
             Assert.False(page.ShowPasswordSignInButton.IsVisible);
             window.KeyTextInput("notes.example.test");
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
@@ -609,6 +611,29 @@ public sealed class UiTests
             Ui.OpenExternalForTests = null;
             SyncService.ServerPollIntervalForTests = null;
         }
+    }
+
+    [AvaloniaFact]
+    public void The_address_of_a_MatCloud_used_before_stays_and_is_not_offered_for_a_server()
+    {
+        using var data = new TestData();
+        SettingsService.UpdateCloud(_ => new CloudSettings { ServerUrl = "https://cloud.example.com", UserName = "anna" }); // as after signing out
+        var window = Open(data);
+        window.ShowSettings(Pages.SettingsPage.ConnectionsTab);
+        Settle(window);
+        var page = (Pages.SettingsPage)window.PageHost.Content!;
+        Assert.True(page.ConnectForm.IsVisible);
+        Assert.Equal("https://cloud.example.com", page.ServerUrlBox.Text);
+
+        Click(page.ConnectServerButton);
+        Settle(window);
+        Assert.True(string.IsNullOrEmpty(page.ServerUrlBox.Text));
+
+        Click(page.ConnectCloudButton);
+        Settle(window);
+        Assert.Equal("https://cloud.example.com", page.ServerUrlBox.Text);
+        window.IsExiting = true;
+        window.Close();
     }
 
     [AvaloniaFact]
