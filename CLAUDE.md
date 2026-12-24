@@ -16,7 +16,7 @@ in its general sync (app `note`). Installed by MatLauncher, MatNote signs in wit
 **MatNote server** (a standalone MatNote, its API for apps at `<server>/api/apps/v1`, signed in in the browser) or MatCloud; only the open one syncs. UI in **German and English** (MatDesign docs/LANGUAGES.md): the system decides, the setting Sprache/Language (Allgemein) overrides it at the next start; code, comments and identifiers English. Called **ThixNote** until 1.1 (`LegacyInstallation` + `ThixNoteTakeover` take an installed ThixNote over; kept from then: the MatCloud app id `note`, the domain package `ThixNote.Domain`, the ProgIDs of 1.1 that an install removes),
 before that **QuickNote** (`QuickNoteMigration`, the encryption magic `QNSEC1` stays for compatibility).
 
-Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop 0.6.3** (the desktop toolkit of MatDesign), CommunityToolkit.Mvvm,
+Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop 0.6.4** (the desktop toolkit of MatDesign), CommunityToolkit.Mvvm,
 Markdig (export), Markdown.Avalonia (preview). The sister project **ThixClip** (`../ThixClip`) is the reference for structure,
 setup, update and tests; MatDesign (`../MatDesign`, docs/DESKTOP.md) holds the rules DESK, SETUP and TRAY that MatNote follows
 ("Anwendung ins Tray minimieren", off by default: no tray icon and closing the window ends MatNote; on: MatDesktop's tray, closing
