@@ -210,7 +210,7 @@ public partial class SettingsPage : UserControl
             return;
         }
 
-        InstallUpdateButton.IsVisible = result.IsUpdateAvailable;
+        InstallUpdateButton.IsVisible = result is { IsUpdateAvailable: true, CanInstall: true }; // else the message names the way
         var waiting = UpdateService.Downloaded is { } downloaded && downloaded.Manifest.BuildNumber == result.Manifest?.BuildNumber;
         UpdateMessage.Show(
             waiting ? F("{0} Sie ist geladen und wird installiert, wenn du MatNote schließt.", "{0} It is downloaded and will be installed when you close MatNote.", result.Message) : result.Message,

@@ -66,7 +66,7 @@ internal static class UpdateCoordinator
                 return;
             }
 
-            if (settings.InstallUpdatesAutomatically)
+            if (settings.InstallUpdatesAutomatically && UpdateService.MayInstallAutomatically(manifest))
             {
                 await UpdateService.DownloadAsync(manifest);
                 Changed?.Invoke(null, EventArgs.Empty);
