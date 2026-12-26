@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
@@ -10,6 +9,7 @@ namespace MatNote.Core.Infrastructure;
 /// settings.json), macOS Keychain (generic password "info.schmoldt.matnote.desktop.cloud"). The token never goes into a log.
 /// Ported from ThixClip. A token ThixNote stored (MatNote until 1.1) is read with ThixNote's entropy or Keychain service when MatNote's do not open it
 /// (LegacyInstallation takes ThixNote's data folder over, the protected value comes with its settings.json).
+/// No secret stands on a command line either, which every process of the computer may read (<see cref="MacKeychain"/>).
 /// </summary>
 internal static class TokenStore
 {
@@ -36,7 +36,7 @@ internal static class TokenStore
 
         if (OperatingSystem.IsMacOS())
         {
-            RunSecurity("add-generic-password", "-U", "-a", account, "-s", KeychainService, "-w", token);
+            MacKeychain.OfThisUser.Save(KeychainService, account, token);
             return string.Empty;
         }
 
@@ -61,7 +61,7 @@ internal static class TokenStore
 
             if (OperatingSystem.IsMacOS())
             {
-                return ReadKeychain(account);
+                return MacKeychain.OfThisUser.Read(KeychainService, OldKeychainService, account);
             }
 
             return protectedValue.Length == 0 ? null : Encoding.UTF8.GetString(Convert.FromBase64String(protectedValue));
@@ -83,11 +83,11 @@ internal static class TokenStore
 
         try
         {
-            RunSecurity("delete-generic-password", "-a", account, "-s", KeychainService);
+            MacKeychain.OfThisUser.Delete(KeychainService, account);
         }
-        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (InvalidOperationException exception)
         {
-            // not there
+            Log.Warning($"A secret could not be removed: {exception.Message}");
         }
     }
 
@@ -124,68 +124,4 @@ internal static class TokenStore
     [SupportedOSPlatform("windows")]
     internal static string UnprotectForTests(string protectedValue) => Unprotect(Convert.FromBase64String(protectedValue));
 
-    /// <summary>MatNote's Keychain item, else ThixNote's: that one is stored again under MatNote's service and removed.</summary>
-    private static string? ReadKeychain(string account)
-    {
-        try
-        {
-            var token = RunSecurity("find-generic-password", "-a", account, "-s", KeychainService, "-w").Trim();
-            return token.Length == 0 ? null : token;
-        }
-        catch (InvalidOperationException)
-        {
-            string old;
-            try
-            {
-                old = RunSecurity("find-generic-password", "-a", account, "-s", OldKeychainService, "-w").Trim();
-            }
-            catch (InvalidOperationException)
-            {
-                throw new InvalidOperationException("no Keychain item");
-            }
-
-            if (old.Length == 0)
-            {
-                return null;
-            }
-
-            RunSecurity("add-generic-password", "-U", "-a", account, "-s", KeychainService, "-w", old);
-            try
-            {
-                RunSecurity("delete-generic-password", "-a", account, "-s", OldKeychainService);
-            }
-            catch (InvalidOperationException)
-            {
-                // gone already
-            }
-
-            Log.Info("A device token of ThixNote's Keychain item was stored under MatNote's");
-            return old;
-        }
-    }
-
-    private static string RunSecurity(params string[] arguments)
-    {
-        var startInfo = new ProcessStartInfo("/usr/bin/security")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("security could not be started");
-        var output = process.StandardOutput.ReadToEnd();
-        process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        if (process.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"security {arguments[0]} failed ({process.ExitCode})");
-        }
-
-        return output;
-    }
 }
