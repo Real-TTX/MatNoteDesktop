@@ -73,6 +73,7 @@ public sealed class ServiceTests
         Assert.Null(UpdateService.PackageFor(manifest, "osx-x64"));
 
         Assert.True(UpdateService.IsSafeFileName("MatNoteSetup.exe"));
+        Assert.True(UpdateService.IsSafeFileName("MatNote-linux-x64.tar.gz"));
         Assert.False(UpdateService.IsSafeFileName("../MatNoteSetup.exe"));
         Assert.False(UpdateService.IsSafeFileName("MatNote.sh"));
         Assert.EndsWith("/releases/download/nightly-channel/matnote-update.json", UpdateService.ManifestUrl("nightly"));
