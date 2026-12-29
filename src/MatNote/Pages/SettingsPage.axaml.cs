@@ -214,7 +214,7 @@ public partial class SettingsPage : UserControl
         var waiting = UpdateService.Downloaded is { } downloaded && downloaded.Manifest.BuildNumber == result.Manifest?.BuildNumber;
         UpdateMessage.Show(
             waiting ? F("{0} Sie ist geladen und wird installiert, wenn du MatNote schließt.", "{0} It is downloaded and will be installed when you close MatNote.", result.Message) : result.Message,
-            result.IsUpdateAvailable ? InfoSeverity.Success : InfoSeverity.Info);
+            result.HasFailed ? InfoSeverity.Warning : result.IsUpdateAvailable ? InfoSeverity.Success : InfoSeverity.Info);
         LastCheckText.Text = UpdateService.LastCheck is { } last ? Ui.FormatDateTime(last) : "–";
     }
 
