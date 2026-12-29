@@ -4,7 +4,7 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 
 ## What MatNote is
 
-**MatNote Desktop** (Matthix.Apps docs/NAMING.md: the desktop variant of MatNote, repository Real-TTX/MatNoteDesktop; "Desktop" only under About) – a deliberately simple note app for **Windows and macOS**: every note is a plain file (`.md` Markdown, `.txt` text, `.txts`
+**MatNote Desktop** (Matthix.Apps docs/NAMING.md: the desktop variant of MatNote, repository Real-TTX/MatNoteDesktop; "Desktop" only under About) – a deliberately simple note app for **Windows, macOS and Linux**: every note is a plain file (`.md` Markdown, `.txt` text, `.txts`
 password-protected), the file name is the title, sub folders are folders. Laid out like Notepad: the TABS in the title bar,
 ONE formatting bar right below, the text alone, the status bar; beside it a small library (menu, note list with the search).
 The compact view (Ctrl/Cmd+Shift+K, remembered; always below 900 px) is Notepad itself: no menu, the list over the editor.
@@ -59,6 +59,11 @@ only hides the window).
   token protection, the embedded document icon, the install options, COM, every window); CI runs it.
 - `scripts/package-macos.sh` builds `MatNote.app` (Info.plist with the document types, icns, ad-hoc signature), the update
   zip and the dmg. `scripts/Capture-Window.ps1` takes a picture of a real window (needs a screen).
+- **Linux** (x86-64): `scripts/package-linux.sh` builds `MatNote-linux-x64.tar.gz` with its `install.sh` (no root,
+  `~/.local/opt/MatNote`; the app's own values in `scripts/linux-app.conf`), `scripts/smoke-linux.sh` installs and starts it on an
+  empty desktop in the CI job `linux`. The three scripts and `LinuxApp.cs` are COPIES from MatLauncher (`tools/linux`; package,
+  places and limits: its docs/LINUX.md): never edit them here, change them there and run `node tools/linux/copy.mjs
+  ../MatNoteDesktop`.
 - Icons: `dotnet run --project tools/IconGen -- .` renders `assets/logo/*.svg` into `assets/icons` (PNG, ICO, ICNS); copy the
   app icon and logo into `src/MatNote/Assets` when they change.
 - **MatDesktop** (`src/MatNote/MatDesktop/`) is a COPY from MatDesign (branch `dev`,
@@ -272,6 +277,6 @@ tests/MatNote.Tests    see above (FakeCloud = MatCloud in memory, SyncTests; Fak
 - Branches: `main` = release, `dev` = nightly. **Commits are authored by Matthias Schmoldt only – no co-author trailers, no
   other names, no "generated with" lines.**
 - `.github/workflows/desktop.yml`: Windows (test, publish win-x64 single file, self test, `MatNoteSetup.exe`), macOS (test,
-  publish osx-arm64 + osx-x64, `package-macos.sh`), publish (manifest `matnote-update.json`, rolling releases
+  publish osx-arm64 + osx-x64, `package-macos.sh`), Linux (test, publish linux-x64, `package-linux.sh` → tar.gz, `smoke-linux.sh`), publish (manifest `matnote-update.json`, rolling releases
   `release-channel` / `nightly-channel`, versioned release `v<version>` on main). GitHub Actions must be enabled for the
   repository (Settings › Actions › General) before the first push builds anything.
