@@ -40,6 +40,12 @@ internal static class TokenStore
             return string.Empty;
         }
 
+        if (OperatingSystem.IsLinux())
+        {
+            Business.LinuxApp.SaveSecret(KeychainService, account, token);
+            return string.Empty;
+        }
+
         return Convert.ToBase64String(Encoding.UTF8.GetBytes(token));
     }
 
@@ -64,6 +70,11 @@ internal static class TokenStore
                 return MacKeychain.OfThisUser.Read(KeychainService, OldKeychainService, account);
             }
 
+            if (OperatingSystem.IsLinux())
+            {
+                return Business.LinuxApp.ReadSecret(KeychainService, account);
+            }
+
             return protectedValue.Length == 0 ? null : Encoding.UTF8.GetString(Convert.FromBase64String(protectedValue));
         }
         catch (Exception exception) when (exception is CryptographicException or FormatException or InvalidOperationException or IOException
@@ -76,6 +87,12 @@ internal static class TokenStore
 
     public static void Delete(string account)
     {
+        if (!_useTestStore && OperatingSystem.IsLinux())
+        {
+            Business.LinuxApp.DeleteSecret(KeychainService, account);
+            return;
+        }
+
         if (_useTestStore || !OperatingSystem.IsMacOS())
         {
             return; // Windows: the protected value goes with the settings

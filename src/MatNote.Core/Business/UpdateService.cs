@@ -85,7 +85,8 @@ public static class UpdateService
 
     /// <summary>A Mac app only updates itself as an app bundle (not when started with "dotnet run").</summary>
     public static bool CanUpdate => !AppInfo.IsLocalBuild && !AccessPolicy.AreUpdatesDisabled && !LauncherLink.IsManaged &&
-                                    (OperatingSystem.IsWindows() || (OperatingSystem.IsMacOS() && MacAppBundle.Current is not null));
+                                    (OperatingSystem.IsWindows() || (OperatingSystem.IsMacOS() && MacAppBundle.Current is not null) ||
+                                     (OperatingSystem.IsLinux() && LinuxApp.Current is not null));
 
     /// <summary>
     /// Whether an update may be installed without asking: MatNote can replace itself, and this build was not tried before. Nobody asks between the check and the
@@ -268,6 +269,12 @@ public static class UpdateService
         if (_startForTests is not null)
         {
             _startForTests(update.PackagePath);
+            return;
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            LinuxApp.StartReplacement(update.PackagePath, AppPaths.UpdateDirectory, Path.Combine(AppPaths.LogDirectory, "update.log"), restart ? "--restart" : null);
             return;
         }
 
