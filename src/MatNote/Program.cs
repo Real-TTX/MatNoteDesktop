@@ -43,6 +43,7 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .UseMatFonts()
             // "Anwendung ins Tray minimieren" on: it starts in the menu bar only, the Dock shows it while its window is open (TrayBehavior);
             // off (the default): an ordinary app in the Dock. These options also give the program's menu its own items in German (ausblenden,
             // beenden …) instead of UseMatAppMenu, whose own MacOSPlatformOptions would undo ShowInDock (the last With of a type wins)
