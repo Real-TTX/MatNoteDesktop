@@ -2,7 +2,7 @@
 
 # MatNote Desktop
 
-**Varianten:** [MatNote](https://github.com/Real-TTX/MatNote) (Web-App und Server, Haupt-Repo) · MatNote Desktop (dieses Repo, Windows und macOS)
+**Varianten:** [MatNote](https://github.com/Real-TTX/MatNote) (Web-App und Server, Haupt-Repo) · MatNote Desktop (dieses Repo, Windows, macOS und Linux)
 
 Die Desktop-App von MatNote: eine bewusst einfache Notiz-App für Windows und macOS (C#, Avalonia mit MatDesktop). Bis 1.1 hieß sie **ThixNote**. Jede Notiz ist eine normale Datei. Aufgebaut wie Notepad: die Tabs in der Titelleiste, darunter die Formatierungsleiste, der Text und die Statusleiste. Daneben eine kleine Notizbibliothek, die in der Kompaktansicht ganz verschwindet. Aufbau, Setup und Updates folgen ThixClip und den Desktop-Regeln von MatDesign (DESK, SETUP).
 
@@ -34,6 +34,7 @@ Fertige Builds liegen unter [Releases](https://github.com/Real-TTX/MatNoteDeskto
 
 - **Windows:** `MatNoteSetup.exe` installiert MatNote für dein Benutzerkonto, ohne Administratorrechte, nach `%LocalAppData%\Programs\MatNote`. Die Exe ist zugleich ihr eigenes Setup: Starten heißt installieren oder aktualisieren, „Installierte Apps“ ruft die Deinstallation auf.
 - **macOS:** `MatNote-macOS-arm64.dmg` (Apple Silicon) oder `MatNote-macOS-x64.dmg` (Intel) öffnen und MatNote in „Programme“ ziehen.
+- **Linux** (x64): `MatNote-linux-x64.tar.gz` entpacken und `./install.sh` starten – ohne Root-Rechte; `./install.sh --remove` entfernt es wieder.
 - Oder über **MatLauncher**, der die Thix-Apps installiert und aktuell hält.
 
 **Ohne Fenster** (MatLauncher, ThixInstall, Skripte, Intune) – die Optionen des Setups als Argumente (MatDesign SETUP-05/08;
