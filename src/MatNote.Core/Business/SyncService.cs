@@ -328,6 +328,11 @@ public static class SyncService
         var cloud = SettingsService.Get().Cloud;
         if (!cloud.IsConnected || !SpeaksMatNote(cloud) || ReadToken(cloud) is not { } token)
         {
+            if (cloud.IsConnected && OperatingSystem.IsLinux() && LinuxApp.IsKeyringLocked())
+            {
+                throw new BusinessException(T("Der Schlüsselbund ist gesperrt. Bitte MatNote neu starten und sein Kennwort eingeben.", "The keyring is locked. Please restart MatNote and enter its password."));
+            }
+
             throw new BusinessException(T("Freigaben gibt es für eine Bibliothek auf einem Server – diese ist nicht mit einem Server verbunden.", "Sharing is available for a library on a server – this one is not connected to a server."));
         }
 
@@ -377,7 +382,7 @@ public static class SyncService
     {
         var cloud = SettingsService.Get().Cloud;
         Stop();
-        if (cloud.IsConnected && ReadToken(cloud) is { } token)
+        if (cloud.IsConnected && await Task.Run(() => ReadToken(cloud)) is { } token)
         {
             try
             {
@@ -589,6 +594,12 @@ public static class SyncService
 
             var cloud = SettingsService.Get().Cloud;
             var token = ReadToken(cloud);
+            if (cloud.IsConnected && token is null && OperatingSystem.IsLinux() && await LinuxApp.WaitForKeyringAsync(stopToken,
+                    () => SetStatus(new SyncStatus(CloudState.Offline, T("Schlüsselbund gesperrt – zum Entsperren die App neu starten", "Keyring locked – restart the app to unlock it"), _status.LastSync))))
+            {
+                continue; // still signed in: a computer that signs in without a password has a closed keyring
+            }
+
             if (!cloud.IsConnected || token is null)
             {
                 SignedOut(cloud, T("Der Zugang zur Cloud fehlt – bitte neu anmelden.", "Access to the cloud is missing – please sign in again."));

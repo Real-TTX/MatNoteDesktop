@@ -280,7 +280,7 @@ public static class ShareService
 
     private static async Task<T> CallAsync<T>(Func<MatNoteClient, Task<T>> call, CancellationToken cancellationToken)
     {
-        using var client = SyncService.OpenServerClient();
+        using var client = await Task.Run(SyncService.OpenServerClient, cancellationToken);
         try
         {
             return await call(client);
