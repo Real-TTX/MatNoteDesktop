@@ -11,19 +11,9 @@ using MatNote.Core.Infrastructure;
 using MatNote.Core.Models;
 using MatNote.Dialogs;
 using MatNote.ViewModels;
-
-[assembly: AvaloniaTestApplication(typeof(MatNote.Tests.UiTestApp))]
+using static MatNote.Tests.UiLoop;
 
 namespace MatNote.Tests;
-
-/// <summary>The real app (App.axaml, MatDesktop's theme, the pages) rendered headless with Skia: real pixels, no screen needed.</summary>
-public static class UiTestApp
-{
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>()
-            .UseSkia()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
-}
 
 /// <summary>
 /// The main window driven by the keyboard like a user would, the narrow window (Notepad), and the snapshots of every window
@@ -1015,7 +1005,7 @@ public sealed class UiTests
         while (!condition() && DateTime.UtcNow < until)
         {
             Settle(window);
-            Thread.Sleep(20);
+            RunFor(TimeSpan.FromMilliseconds(20));
         }
 
         Settle(window);
