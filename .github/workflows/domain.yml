@@ -31,7 +31,8 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Test (with the fixtures)
-        run: dotnet test tests/ThixNote.Domain.Tests -c Release --logger GitHubActions
+        timeout-minutes: 25
+        run: dotnet test tests/ThixNote.Domain.Tests -c Release --logger GitHubActions --blame-hang-timeout 8m
 
       - name: Pack
         run: dotnet pack src/ThixNote.Domain/ThixNote.Domain.csproj -c Release -o out

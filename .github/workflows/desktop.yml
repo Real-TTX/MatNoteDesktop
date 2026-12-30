@@ -98,7 +98,8 @@ jobs:
 
       # Business layer, installation in test locations and the UI rendered headless (snapshots of every window).
       - name: Test
-        run: dotnet test tests/MatNote.Tests/MatNote.Tests.csproj -c Release --no-build --logger GitHubActions
+        timeout-minutes: 25
+        run: dotnet test tests/MatNote.Tests/MatNote.Tests.csproj -c Release --no-build --logger GitHubActions --blame-hang-timeout 8m
         env:
           MATNOTE_SCREENSHOTS: ${{ github.workspace }}/screenshots
 
@@ -157,7 +158,8 @@ jobs:
 
       # The same tests as on Windows (the installation tests are Windows only).
       - name: Test
-        run: dotnet test tests/MatNote.Tests/MatNote.Tests.csproj -c Release --no-build --logger GitHubActions
+        timeout-minutes: 25
+        run: dotnet test tests/MatNote.Tests/MatNote.Tests.csproj -c Release --no-build --logger GitHubActions --blame-hang-timeout 8m
         env:
           MATNOTE_SCREENSHOTS: ${{ github.workspace }}/screenshots
 
@@ -204,7 +206,8 @@ jobs:
 
       # The same tests as on Windows (the installation tests are Windows only).
       - name: Test
-        run: dotnet test tests/MatNote.Tests/MatNote.Tests.csproj -c Release --no-build --logger GitHubActions
+        timeout-minutes: 25
+        run: dotnet test tests/MatNote.Tests/MatNote.Tests.csproj -c Release --no-build --logger GitHubActions --blame-hang-timeout 8m
         env:
           MATNOTE_SCREENSHOTS: ${{ github.workspace }}/screenshots
 
