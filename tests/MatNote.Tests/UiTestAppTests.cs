@@ -83,7 +83,7 @@ public sealed class UiTestAppTests
         var closed = 0;
         using (new TestData())
         {
-            SettingsService.Remember(settings => settings with { MinimizeToTray = true }); // off, the default, closing it ends MatNote
+            SettingsService.Update(settings => settings with { MinimizeToTray = true }); // off, the default, closing it ends MatNote
             var window = new MainWindow();
             window.Closed += (_, _) => closed++;
             window.Show();
