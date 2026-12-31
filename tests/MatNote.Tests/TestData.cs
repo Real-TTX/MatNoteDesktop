@@ -14,6 +14,7 @@ internal sealed class TestData : IDisposable
 {
     public TestData(bool withSampleNotes = false)
     {
+        UiTestApp.BeginTest();
         Folder = Path.Combine(Path.GetTempPath(), "matnote-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Folder);
         AppPaths.UseDirectoryForTests(Folder);
@@ -38,6 +39,18 @@ internal sealed class TestData : IDisposable
     public string TrashFolder => Path.Combine(Folder, "Papierkorb");
 
     public void Dispose()
+    {
+        try
+        {
+            UiTestApp.CloseWindows();
+        }
+        finally
+        {
+            Restore();
+        }
+    }
+
+    private void Restore()
     {
         foreach (var path in Notes.Values)
         {

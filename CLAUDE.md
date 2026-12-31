@@ -44,6 +44,11 @@ only hides the window).
   into MatNote's trash at the end); with `_SHARE_WITH` (the sign-in name of a second account) and `_TOKEN2` (a device token of it) also the sharing:
   a person, a link, a folder, the other account reading and writing, a stale save refused, all stopped. A throwaway server: `MATNOTE_DB` on a throwaway
   PostgreSQL, the setup and a second user in the browser, the two tokens as rows of `public."AppDevice"` (`TokenHash` = SHA-256 hex)).
+- **UI tests** (`[AvaloniaFact]`) run on the UI thread, so the app goes on only when the test lets it: through `Settle`, `WaitUntil` and `RunFor` of `UiLoop`
+  (`using static MatNote.Tests.UiLoop;`), never through a pump of their own. `Dispatcher.RunJobs` looks at the timers only after a job it ran: in a window at
+  rest no `DispatcherTimer` fired. `TestData` begins and ends every test: it waits until the app of the UI test before is gone, and closes the windows a test
+  left (`UiTestApp`; `UiTestAppTests` holds both). Every step that runs tests has `timeout-minutes` and `--blame-hang-timeout` (`WorkflowTests`): a test that
+  hangs is named and ends the job.
 - Run: `dotnet run --project src/MatNote`; with `MATNOTE_DATA_DIR=<folder>` an instance of its own (settings, logs and the
   notes in `<folder>/Notizen`), which never meets the installed one.
 - **Snapshots:** `dotnet run --project src/MatNote -- --snapshot docs/images [--language en]` draws every window headless from the sample
